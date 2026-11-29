@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F4F6FA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B0F17" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>LAN Transfer · Shared content</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22ab-bg%22%20x1=%2210%25%22%20y1=%2292%25%22%20x2=%2290%25%22%20y2=%228%25%22%3E%3Cstop%20offset=%220%25%22%20stop-color=%22%231E3A8A%22/%3E%3Cstop%20offset=%2256%25%22%20stop-color=%22%230B6BCB%22/%3E%3Cstop%20offset=%22100%25%22%20stop-color=%22%2306B6D4%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22ab-rim%22%20x1=%2250%25%22%20y1=%220%25%22%20x2=%2250%25%22%20y2=%22100%25%22%3E%3Cstop%20offset=%220%25%22%20stop-color=%22%23FFFFFF%22%20stop-opacity=%220.52%22/%3E%3Cstop%20offset=%22100%25%22%20stop-color=%22%23071430%22%20stop-opacity=%220.25%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20x=%221%22%20y=%221%22%20width=%2230%22%20height=%2230%22%20rx=%228.5%22%20fill=%22url(%23ab-bg)%22/%3E%3Crect%20x=%221.5%22%20y=%221.5%22%20width=%2229%22%20height=%2229%22%20rx=%228%22%20fill=%22none%22%20stroke=%22url(%23ab-rim)%22%20stroke-width=%220.8%22/%3E%3Cg%20fill=%22none%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M7.6%2016.8C7.6%2011.7%2011.2%209.4%2016.2%209.4H23%22%20stroke=%22%23FFFFFF%22%20stroke-width=%222.65%22/%3E%3Cpath%20d=%22M19.7%206L23.8%209.4L19.7%2012.8%22%20stroke=%22%23FFFFFF%22%20stroke-width=%222.65%22/%3E%3Cpath%20d=%22M24.4%2015.2C24.4%2020.3%2020.8%2022.6%2015.8%2022.6H9%22%20stroke=%22%23B6ECFF%22%20stroke-width=%222.65%22/%3E%3Cpath%20d=%22M12.3%2026L8.2%2022.6L12.3%2019.2%22%20stroke=%22%23B6ECFF%22%20stroke-width=%222.65%22/%3E%3C/g%3E%3Ccircle%20cx=%2216%22%20cy=%2216%22%20r=%222.1%22%20fill=%22%23FFFFFF%22/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/share.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" id="brandLink" href="/s/__SHARE_TOKEN__/" data-i18n-aria-label="homeLabel" aria-label="LAN Transfer home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true">
+            <defs>
+              <linearGradient id="airbeam-bg" x1="10%" y1="92%" x2="90%" y2="8%">
+                <stop offset="0%" stop-color="#1E3A8A"/>
+                <stop offset="56%" stop-color="#0B6BCB"/>
+                <stop offset="100%" stop-color="#06B6D4"/>
+              </linearGradient>
+              <linearGradient id="airbeam-rim" x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+                <stop offset="100%" stop-color="#071430" stop-opacity="0.25"/>
+              </linearGradient>
+            </defs>
+            <rect x="1" y="1" width="30" height="30" rx="8.5" fill="url(#airbeam-bg)"/>
+            <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="none" stroke="url(#airbeam-rim)" stroke-width="0.8"/>
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7.6 16.8C7.6 11.7 11.2 9.4 16.2 9.4H23" stroke="#FFFFFF" stroke-width="2.65"/>
+              <path d="M19.7 6L23.8 9.4L19.7 12.8" stroke="#FFFFFF" stroke-width="2.65"/>
+              <path d="M24.4 15.2C24.4 20.3 20.8 22.6 15.8 22.6H9" stroke="#B6ECFF" stroke-width="2.65"/>
+              <path d="M12.3 26L8.2 22.6L12.3 19.2" stroke="#B6ECFF" stroke-width="2.65"/>
+            </g>
+            <circle cx="16" cy="16" r="2.1" fill="#FFFFFF"/>
+          </svg>
+        </span>
+        <span class="brand-title" data-i18n="brandName">LAN Transfer</span>
+      </a>
+      <div class="header-actions">
+        <button class="refresh-icon-button" id="refreshButton" type="button" data-i18n-aria-label="refresh" data-i18n-title="refresh" aria-label="Refresh" title="Refresh">
+          <span class="icon-slot" data-icon="refresh-cw" aria-hidden="true"></span>
+        </button>
+        <div class="language-switch" id="languageSwitch" role="group" data-i18n-aria-label="languageLabel" aria-label="Language">
+          <button class="language-option" type="button" data-language="en" aria-pressed="true">EN</button>
+          <button class="language-option" type="button" data-language="zh" aria-pressed="false">中文</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="device-header">
+      <div class="intro-meta">
+        <span class="direct-pill">
+          <span class="signal-dot" aria-hidden="true"></span>
+          <span data-i18n="direct">Direct on LAN</span>
+        </span>
+        <p class="eyebrow"><span data-i18n="from">From</span> __HOSTNAME__</p>
+      </div>
+      <h1 data-i18n="readyTitle">Content is ready</h1>
+      <p class="intro-copy" data-i18n="introCopy">Tap text to copy or download files directly over Wi-Fi.</p>
+
+      <div class="batch-bar" id="batchBar" hidden>
+        <button class="action-button secondary-action" id="copyAllButton" type="button" hidden>
+          <span class="icon-slot" id="copyAllIcon" data-icon="copy" aria-hidden="true"></span>
+          <span id="copyAllLabel" data-i18n="copyAll">Copy all</span>
+        </button>
+        <button class="action-button" id="downloadAllButton" type="button" hidden>
+          <span class="icon-slot" data-icon="download" aria-hidden="true"></span>
+          <span data-i18n="downloadAll">Download all</span>
+        </button>
+      </div>
+    </section>
+
+    <div class="controls-stack" id="controlsStack" hidden>
+      <div class="segmented-bar" id="filterBar" role="group" data-i18n-aria-label="filterGroupLabel" aria-label="Filter shared content" hidden>
+        <button class="filter-pill" type="button" data-filter="all" aria-pressed="true">
+          <span data-i18n="filterAll">All</span>
+          <span class="filter-count" id="filterCountAll">0</span>
+        </button>
+        <button class="filter-pill" type="button" data-filter="text" aria-pressed="false">
+          <span data-i18n="filterText">Text</span>
+          <span class="filter-count" id="filterCountText">0</span>
+        </button>
+        <button class="filter-pill" type="button" data-filter="files" aria-pressed="false">
+          <span data-i18n="filterFiles">Files</span>
+          <span class="filter-count" id="filterCountFiles">0</span>
+        </button>
+      </div>
+
+      <div class="search-bar" id="searchBar" hidden>
+        <span class="search-icon" data-icon="search" aria-hidden="true"></span>
+        <input
+          id="searchInput"
+          type="search"
+          autocomplete="off"
+          placeholder="Search files and text..."
+          data-i18n-placeholder="searchPlaceholder"
+          data-i18n-aria-label="searchLabel"
+          aria-label="Search shared content"
+        >
+        <button class="search-clear" id="clearSearchButton" type="button" data-i18n-aria-label="clearSearch" aria-label="Clear search" hidden>
+          <span class="icon-slot" data-icon="x" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+
+    <div id="loadingMount"></div>
+
+    <section class="content-card text-panel" id="textPanel" aria-labelledby="textTitle" hidden>
+      <div class="panel-heading">
+        <div class="panel-heading-copy">
+          <h2 id="textTitle" data-i18n="sharedText">Shared text</h2>
+          <p id="textSummary" data-i18n="loadingText">Loading text...</p>
+        </div>
+      </div>
+      <div class="text-list" id="textList" role="list"></div>
+    </section>
+
+    <section class="content-card file-panel" id="filePanel" aria-labelledby="listTitle" hidden>
+      <div class="panel-heading">
+        <div class="panel-heading-copy">
+          <h2 id="listTitle" data-i18n="sharedFiles">Shared files</h2>
+          <p id="summary" data-i18n="loadingFiles">Loading files...</p>
+        </div>
+      </div>
+      <div class="file-list" id="fileList" role="list"></div>
+    </section>
+
+    <section class="content-card state-card" id="emptySearchState" hidden>
+      <div class="state-icon">
+        <span class="icon-slot" data-icon="search" aria-hidden="true"></span>
+      </div>
+      <h2 data-i18n="noSearchResults">No matching items</h2>
+      <p data-i18n="noSearchResultsHint">Try a different keyword or clear the search.</p>
+      <button class="action-button state-button" id="clearSearchEmptyButton" type="button">
+        <span class="icon-slot" data-icon="x" aria-hidden="true"></span>
+        <span data-i18n="clearSearch">Clear search</span>
+      </button>
+    </section>
+
+    <section class="content-card state-card" id="emptyState" hidden>
+      <div class="state-icon">
+        <span class="icon-slot" data-icon="package-open" aria-hidden="true"></span>
+      </div>
+      <h2 data-i18n="emptyTitle">Nothing shared yet</h2>
+      <p data-i18n="emptyCopy">Add files or text in LAN Transfer on your computer, then tap Refresh.</p>
+      <button class="action-button state-button" id="emptyRefreshButton" type="button">
+        <span class="icon-slot" data-icon="refresh-cw" aria-hidden="true"></span>
+        <span data-i18n="refreshList">Refresh</span>
+      </button>
+    </section>
+
+    <section class="content-card state-card" id="errorState" hidden>
+      <div class="state-icon error">
+        <span class="icon-slot" data-icon="wifi-off" aria-hidden="true"></span>
+      </div>
+      <h2 data-i18n="errorTitle">Unable to load content</h2>
+      <p data-i18n="errorCopy">Make sure LAN Transfer is running on your computer and both devices share the same Wi-Fi.</p>
+      <button class="action-button state-button" id="errorRefreshButton" type="button">
+        <span class="icon-slot" data-icon="refresh-cw" aria-hidden="true"></span>
+        <span data-i18n="reconnect">Reconnect</span>
+      </button>
+    </section>
+
+    <p class="footer-note">
+      <span class="icon-slot" data-icon="lock-keyhole" aria-hidden="true"></span>
+      <span data-i18n="privacyNote">Only people on this network with the link can view its contents.</span>
+    </p>
+  </main>
+
+  <div class="image-lightbox" id="imageLightbox" role="dialog" aria-modal="true" data-i18n-aria-label="imageLightboxLabel" aria-label="Image preview" hidden>
+    <div class="lightbox-topbar">
+      <div class="lightbox-meta">
+        <strong id="lightboxFileName"></strong>
+        <span id="lightboxFileSize"></span>
+      </div>
+      <button class="lightbox-close" id="closeImageLightbox" type="button" data-i18n-aria-label="close" data-i18n-title="close" aria-label="Close" title="Close">
+        <span class="icon-slot" data-icon="x" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div class="lightbox-stage" id="lightboxStage">
+      <img id="lightboxImage" alt="">
+    </div>
+    <div class="lightbox-bottombar">
+      <a class="action-button lightbox-download" id="lightboxDownloadLink" href="#" download>
+        <span class="icon-slot" data-icon="download" aria-hidden="true"></span>
+        <span data-i18n="download">Download</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/s/__SHARE_TOKEN__/i18n.js"></script>
+  <script src="/s/__SHARE_TOKEN__/shared-ui.js"></script>
+  <script src="/s/__SHARE_TOKEN__/share.js"></script>
+</body>
+</html>

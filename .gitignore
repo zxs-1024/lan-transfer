@@ -1,7 +1,17 @@
-node_modules/
+# macOS
 .DS_Store
+
+# Node / Chrome extension helper
+node_modules/
 npm-debug.log*
 .lan-transfer/
 *.tmp
 *.zip
 __MACOSX/
+
+# Swift / macOS app
+.build/
+.swiftpm/
+DerivedData/
+build/
+*.xcuserstate

@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LAN Transfer</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true">
+            <defs>
+              <linearGradient id="airbeam-bg" x1="10%" y1="92%" x2="90%" y2="8%">
+                <stop offset="0%" stop-color="#1E3A8A"/>
+                <stop offset="56%" stop-color="#0B6BCB"/>
+                <stop offset="100%" stop-color="#06B6D4"/>
+              </linearGradient>
+              <linearGradient id="airbeam-rim" x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+                <stop offset="100%" stop-color="#071430" stop-opacity="0.25"/>
+              </linearGradient>
+            </defs>
+            <rect x="1" y="1" width="30" height="30" rx="8.5" fill="url(#airbeam-bg)"/>
+            <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="none" stroke="url(#airbeam-rim)" stroke-width="0.8"/>
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7.6 16.8C7.6 11.7 11.2 9.4 16.2 9.4H23" stroke="#FFFFFF" stroke-width="2.65"/>
+              <path d="M19.7 6L23.8 9.4L19.7 12.8" stroke="#FFFFFF" stroke-width="2.65"/>
+              <path d="M24.4 15.2C24.4 20.3 20.8 22.6 15.8 22.6H9" stroke="#B6ECFF" stroke-width="2.65"/>
+              <path d="M12.3 26L8.2 22.6L12.3 19.2" stroke="#B6ECFF" stroke-width="2.65"/>
+            </g>
+            <circle cx="16" cy="16" r="2.1" fill="#FFFFFF"/>
+          </svg>
+        </span>
+        <div class="brand-title-row">
+          <h1 data-i18n="brandName">LAN Transfer</h1>
+          <span class="status-pill connecting" id="statusPill" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="statusPillText" data-i18n="statusConnecting">Connecting</span>
+          </span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="language-switch" id="languageSwitch" role="group" data-i18n-aria-label="languageLabel" aria-label="Language">
+          <button class="language-option" type="button" data-language="en" aria-pressed="true">EN</button>
+          <button class="language-option" type="button" data-language="zh" aria-pressed="false">中文</button>
+        </div>
+        <button class="icon-button" id="refreshButton" type="button" data-i18n-aria-label="refresh" data-i18n-title="refresh" aria-label="Refresh" title="Refresh">
+          <span class="icon-slot" data-icon="refresh-cw" aria-hidden="true"></span>
+        </button>
+      </div>
+    </header>
+
+    <section class="offline-view" id="offlineView" hidden aria-live="polite">
+      <div class="offline-card">
+        <div class="offline-icon">
+          <span class="icon-slot" data-icon="wifi-off" aria-hidden="true"></span>
+        </div>
+        <h2 id="offlineTitle" data-i18n="disconnectedTitle">Helper not connected</h2>
+        <p class="offline-headline" data-i18n="offlineHeadline">Start the local helper</p>
+        <p class="offline-detail" id="offlineDetail" data-i18n="offlineDetail">Run this command in your terminal, then click Retry.</p>
+        <div class="command-box">
+          <span class="icon-slot" data-icon="terminal" aria-hidden="true"></span>
+          <code id="startCommandText">npm start</code>
+          <button class="ghost-button" id="copyCommandButton" type="button" data-i18n-aria-label="copyCommand" aria-label="Copy command">
+            <span class="icon-slot" id="copyCommandIcon" data-icon="copy" aria-hidden="true"></span>
+            <span id="copyCommandLabel" data-i18n="copyCommand">Copy command</span>
+          </button>
+        </div>
+        <button class="primary-button retry-button" id="retryButton" type="button">
+          <span class="icon-slot" data-icon="refresh-cw" aria-hidden="true"></span>
+          <span data-i18n="retry">Retry</span>
+        </button>
+      </div>
+    </section>
+
+    <div class="workspace" id="connectedWorkspace">
+      <div class="inline-notice" id="localOnlyBanner" hidden aria-live="polite">
+        <span class="icon-slot" data-icon="wifi-off" aria-hidden="true"></span>
+        <div class="inline-notice-copy">
+          <strong id="noticeTitle" data-i18n="localOnlyTitle">Local download only</strong>
+          <span id="noticeDetail" data-i18n="localOnlyDetail">No Wi-Fi address detected; phone sharing is unavailable</span>
+        </div>
+      </div>
+
+      <section class="connect-dock" aria-label="Phone connection">
+        <button class="qr-thumb-button" id="qrThumbButton" type="button" data-i18n-aria-label="expandQr" data-i18n-title="expandQr" aria-label="Enlarge QR code" title="Enlarge QR code" disabled>
+          <span class="qr-thumb-canvas" id="qrThumbCanvas">
+            <span class="qr-placeholder" id="qrPlaceholder">
+              <span class="icon-slot" data-icon="qr-code" aria-hidden="true"></span>
+              <span id="qrPlaceholderText" data-i18n="qrConnecting">Connecting</span>
+            </span>
+          </span>
+          <span class="qr-expand-badge" id="qrExpandBadge" aria-hidden="true" hidden>
+            <span class="icon-slot" data-icon="maximize-2"></span>
+          </span>
+        </button>
+
+        <div class="connect-dock-info" id="shareActions">
+          <div class="url-pill" id="shareUrl" data-i18n="notConnected">Not connected</div>
+          <div class="dock-actions">
+            <button class="secondary-button" id="copyButton" type="button" disabled>
+              <span class="icon-slot" id="copyButtonIcon" data-icon="copy" aria-hidden="true"></span>
+              <span id="copyButtonLabel" data-i18n="copyLink">Copy link</span>
+            </button>
+            <button class="secondary-button" id="openButton" type="button" disabled>
+              <span class="icon-slot" data-icon="external-link" aria-hidden="true"></span>
+              <span data-i18n="preview">Preview</span>
+            </button>
+          </div>
+          <div class="addresses" id="addresses" role="group" data-i18n-aria-label="lanAddresses" aria-label="LAN addresses" hidden></div>
+        </div>
+      </section>
+
+      <div class="workspace-tabs" id="workspaceTabs" role="tablist" data-i18n-aria-label="workspaceTabs" aria-label="Workspace">
+        <button class="tab-button" id="tabFilesButton" type="button" role="tab" data-tab="files" aria-selected="true" aria-controls="filesPane">
+          <span class="icon-slot" data-icon="files" aria-hidden="true"></span>
+          <span data-i18n="tabFiles">Files</span>
+          <span class="tab-count" id="tabFilesCount">0</span>
+        </button>
+        <button class="tab-button" id="tabTextButton" type="button" role="tab" data-tab="text" aria-selected="false" aria-controls="textPane">
+          <span class="icon-slot" data-icon="message-square-text" aria-hidden="true"></span>
+          <span data-i18n="tabText">Text</span>
+          <span class="tab-count" id="tabTextCount">0</span>
+        </button>
+      </div>
+
+      <section class="tab-pane" id="filesPane" role="tabpanel" aria-labelledby="tabFilesButton">
+        <div class="files-toolbar">
+          <button class="drop-bar-trigger" id="dropBarTrigger" type="button">
+            <span class="icon-slot" data-icon="upload-cloud" aria-hidden="true"></span>
+            <span data-i18n="dropBarPrompt">Drop files here or browse</span>
+          </button>
+          <div class="toolbar-actions">
+            <div class="inline-clear" id="clearFilesControl" hidden></div>
+            <button class="primary-button" id="addButton" type="button">
+              <span class="icon-slot" data-icon="plus" aria-hidden="true"></span>
+              <span data-i18n="addFile">Add files</span>
+            </button>
+            <input id="fileInput" type="file" multiple hidden>
+          </div>
+        </div>
+
+        <div class="upload-state" id="uploadState" hidden aria-live="polite">
+          <div class="upload-row">
+            <span id="uploadName" data-i18n="uploading">Uploading</span>
+            <span class="upload-percent" id="uploadProgress">0%</span>
+          </div>
+          <div class="progress-track"><span id="progressBar"></span></div>
+        </div>
+
+        <div class="pane-scroll">
+          <div class="file-list" id="fileList" role="list"></div>
+          <div class="empty-state" id="emptyState" role="button" tabindex="0">
+            <div class="empty-icon">
+              <span class="icon-slot" data-icon="folder-open" aria-hidden="true"></span>
+            </div>
+            <strong id="emptyTitle" data-i18n="fileEmpty">No files shared yet</strong>
+            <span id="emptyHint" data-i18n="fileEmptyHint">Drop files anywhere here or click Add files</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-pane" id="textPane" role="tabpanel" aria-labelledby="tabTextButton" hidden>
+        <div class="composer-card">
+          <div class="composer-header">
+            <span class="composer-mode-hint" id="textLimit" data-i18n="autoAddHintOn">Paste to share instantly</span>
+            <div class="composer-header-right">
+              <div class="inline-clear" id="clearTextsControl" hidden></div>
+              <label class="auto-add-toggle" for="autoAddToggle">
+                <input id="autoAddToggle" type="checkbox" checked>
+                <span class="toggle-track" aria-hidden="true"><span></span></span>
+                <span data-i18n="autoAdd">Auto add</span>
+              </label>
+            </div>
+          </div>
+          <div class="text-composer">
+            <textarea
+              id="textInput"
+              rows="2"
+              maxlength="20000"
+              placeholder="Paste or type text to share..."
+              data-i18n-placeholder="textPlaceholder"
+              data-i18n-aria-label="tabText"
+              aria-label="Text"
+              aria-describedby="textLimit charCounter"
+            ></textarea>
+            <div class="composer-footer">
+              <div class="composer-meta">
+                <span class="char-counter" id="charCounter">0 / 20,000</span>
+                <kbd class="shortcut-pill" id="shortcutHint">⌘V</kbd>
+              </div>
+              <div class="composer-actions">
+                <button class="ghost-button" id="pasteTextButton" type="button" data-i18n-title="paste" title="Paste">
+                  <span class="icon-slot" data-icon="clipboard-paste" aria-hidden="true"></span>
+                  <span data-i18n="paste">Paste</span>
+                </button>
+                <button class="primary-button add-text-button" id="addTextButton" type="button" data-i18n-aria-label="addText" aria-label="Add text" hidden>
+                  <span class="icon-slot" data-icon="plus" aria-hidden="true"></span>
+                  <span data-i18n="add">Add</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pane-scroll">
+          <div class="text-list" id="textList" role="list"></div>
+          <div class="text-empty" id="textEmpty" data-i18n="textEmpty">No shared text yet. Paste above to share to your phone.</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="qr-lightbox" id="qrLightbox" role="dialog" aria-modal="true" aria-labelledby="qrLightboxTitle" hidden>
+      <div class="qr-lightbox-card">
+        <div class="qr-lightbox-header">
+          <h2 id="qrLightboxTitle" data-i18n="qrLightboxTitle">Scan with your phone</h2>
+          <button class="icon-button" id="closeQrLightbox" type="button" data-i18n-aria-label="close" data-i18n-title="close" aria-label="Close" title="Close">
+            <span class="icon-slot" data-icon="x" aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="qr-lightbox-stage" id="qrLightboxCanvas" data-i18n-aria-label="qrLabel" aria-label="Phone access QR code"></div>
+        <div class="qr-lightbox-url" id="qrLightboxUrl"></div>
+        <div class="addresses lightbox-addresses" id="qrLightboxAddresses" role="group" data-i18n-aria-label="lanAddresses" aria-label="LAN addresses" hidden></div>
+        <div class="dock-actions lightbox-actions">
+          <button class="primary-button" id="lightboxCopyButton" type="button">
+            <span class="icon-slot" id="lightboxCopyIcon" data-icon="copy" aria-hidden="true"></span>
+            <span id="lightboxCopyLabel" data-i18n="copyLink">Copy link</span>
+          </button>
+          <button class="secondary-button" id="lightboxOpenButton" type="button">
+            <span class="icon-slot" data-icon="external-link" aria-hidden="true"></span>
+            <span data-i18n="preview">Preview</span>
+          </button>
+        </div>
+        <p class="lightbox-note">
+          <span class="icon-slot" data-icon="wifi" aria-hidden="true"></span>
+          <span data-i18n="sameWifi">Keep phone and computer on the same Wi-Fi</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="drop-overlay" id="dropOverlay" hidden aria-hidden="true">
+      <div class="drop-overlay-card">
+        <div class="drop-overlay-icon">
+          <span class="icon-slot" data-icon="upload-cloud" aria-hidden="true"></span>
+        </div>
+        <strong data-i18n="dropFilesTitle">Drop files to share</strong>
+        <span data-i18n="dropFilesHint">Original files on your computer are never moved</span>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </main>
+
+  <script src="vendor/qrcode.js"></script>
+  <script src="i18n.js"></script>
+  <script src="shared-ui.js"></script>
+  <script src="api.js"></script>
+  <script src="render.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
