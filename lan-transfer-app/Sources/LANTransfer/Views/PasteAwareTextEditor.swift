@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct PasteAwareTextEditor: View {
     @Binding var text: String
@@ -131,6 +132,40 @@ private final class PasteTextView: NSTextView {
             return
         }
         super.paste(sender)
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        if containsInternalReorderPayload(sender) {
+            return []
+        }
+        return super.draggingEntered(sender)
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        if containsInternalReorderPayload(sender) {
+            return []
+        }
+        return super.draggingUpdated(sender)
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        if containsInternalReorderPayload(sender) {
+            return false
+        }
+        return super.performDragOperation(sender)
+    }
+
+    private func containsInternalReorderPayload(_ sender: any NSDraggingInfo) -> Bool {
+        let pasteboard = sender.draggingPasteboard
+        let reorderType = NSPasteboard.PasteboardType(UTType.binaryPropertyList.identifier)
+        if let types = pasteboard.types, types.contains(reorderType) {
+            return true
+        }
+        if let string = pasteboard.string(forType: .string),
+           string.hasPrefix("lantransfer-item:") {
+            return true
+        }
+        return false
     }
 
     override func keyDown(with event: NSEvent) {

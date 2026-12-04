@@ -17,10 +17,33 @@ enum TransferItem: Identifiable, Equatable {
     case file(SharedFile)
     case text(SharedText)
 
-    var id: String {
+    var key: TransferItemKey {
         switch self {
-        case .file(let f): "file-\(f.id.uuidString)"
-        case .text(let t): "text-\(t.id.uuidString)"
+        case .file(let f): .file(f.id)
+        case .text(let t): .text(t.id)
+        }
+    }
+
+    var id: String { key.storageID }
+
+    var isPinned: Bool {
+        switch self {
+        case .file(let f): f.isPinned
+        case .text(let t): t.isPinned
+        }
+    }
+
+    var isLocked: Bool {
+        switch self {
+        case .file(let f): f.isLocked
+        case .text(let t): t.isLocked
+        }
+    }
+
+    var sortOrder: Int {
+        switch self {
+        case .file(let f): f.sortOrder
+        case .text(let t): t.sortOrder
         }
     }
 
@@ -53,6 +76,42 @@ final class AppModel: ObservableObject {
             configureLaunchAtLogin()
         }
     }
+    @Published var runnerKind: RunnerKind {
+        didSet {
+            UserDefaults.standard.set(runnerKind.rawValue, forKey: "runnerKind")
+            syncMonitorSamplingMode()
+        }
+    }
+    @Published var runnerPalette: RunnerPalette {
+        didSet { UserDefaults.standard.set(runnerPalette.rawValue, forKey: "runnerPalette") }
+    }
+    @Published var runnerSpeedMode: RunnerSpeedMode {
+        didSet {
+            UserDefaults.standard.set(runnerSpeedMode.rawValue, forKey: "runnerSpeedMode")
+            syncMonitorSamplingMode()
+        }
+    }
+    @Published var statusBarMetricStyle: StatusBarMetricStyle {
+        didSet {
+            UserDefaults.standard.set(statusBarMetricStyle.rawValue, forKey: "statusBarMetricStyle")
+            syncMonitorSamplingMode()
+        }
+    }
+    @Published var isMonitorPanelOpen: Bool {
+        didSet {
+            UserDefaults.standard.set(isMonitorPanelOpen, forKey: "isMonitorPanelOpen")
+            onMonitorPanelToggled?(isMonitorPanelOpen)
+            syncMonitorSamplingMode()
+        }
+    }
+    @Published var workbenchTab: WorkbenchTab = .monitor {
+        didSet { syncMonitorSamplingMode() }
+    }
+    @Published var isMainWindowVisible: Bool = false {
+        didSet { syncMonitorSamplingMode() }
+    }
+    @Published private(set) var customRunnerMetadata: CustomRunnerMetadata?
+    @Published private(set) var customRunnerRevision: Int = 0
     @Published var streamFilter: StreamFilter = .all
     @Published var searchQuery = ""
     @Published var textDraft = ""
@@ -65,7 +124,12 @@ final class AppModel: ObservableObject {
 
     let paths: AppPaths
     let thumbnails = ThumbnailCache()
+    let monitor = SystemMonitorService()
+    let customRunnerStore: CustomRunnerStore
     var onOpenSettings: (() -> Void)?
+    var onImportCustomRunnerPanel: (() -> Void)?
+    var onPresentNativeAlert: ((String, String) -> Bool)?
+    var onMonitorPanelToggled: ((Bool) -> Void)?
 
     private let store: LocalStore
     private var server: LANServer?
@@ -74,17 +138,38 @@ final class AppModel: ObservableObject {
     private var toastTask: Task<Void, Never>?
     private var copiedTask: Task<Void, Never>?
     private var isSyncingLaunchAtLogin = false
+    private var hasPendingReorder = false
+    private var stateMutationGeneration: UInt64 = 0
+    private var activeAddFilesCount = 0
+    private var activeAddTextsCount = 0
+    private var mutationTail: Task<Void, Never>?
     private let pathMonitor = NWPathMonitor()
     private let pathMonitorQueue = DispatchQueue(label: "com.lantransfer.pathmonitor")
 
     init(paths: AppPaths = .shared) {
         self.paths = paths
+        let runnerStore = CustomRunnerStore(directoryURL: paths.customRunnerURL)
+        self.customRunnerStore = runnerStore
+        let loadedCustomMeta = runnerStore.loadValidatedMetadata()
+        self.customRunnerMetadata = loadedCustomMeta
+
         language = AppLanguage(rawValue: UserDefaults.standard.string(forKey: "language") ?? "") ?? .en
         autoAddText = UserDefaults.standard.object(forKey: "autoAddText") as? Bool ?? true
+
+        let storedRunner = RunnerKind.fromStoredRawValue(UserDefaults.standard.string(forKey: "runnerKind"))
+        runnerKind = (storedRunner == .custom && loadedCustomMeta == nil) ? .rabbit : storedRunner
+        runnerPalette = RunnerPalette(rawValue: UserDefaults.standard.string(forKey: "runnerPalette") ?? "") ?? .paperCutRed
+        runnerSpeedMode = RunnerSpeedMode(rawValue: UserDefaults.standard.string(forKey: "runnerSpeedMode") ?? "") ?? .cpuResponsive
+        statusBarMetricStyle = StatusBarMetricStyle(rawValue: UserDefaults.standard.string(forKey: "statusBarMetricStyle") ?? "") ?? .none
+        isMonitorPanelOpen = UserDefaults.standard.object(forKey: "isMonitorPanelOpen") as? Bool ?? true
+
         isSyncingLaunchAtLogin = true
         launchAtLogin = SMAppService.mainApp.status == .enabled
         isSyncingLaunchAtLogin = false
         store = LocalStore(paths: paths)
+        monitor.configurePreferredInterface { [weak self] in
+            self?.activeAddress?.interface
+        }
         refreshAddresses(silent: true)
         startNetworkMonitoring()
         Task { await start() }
@@ -118,6 +203,28 @@ final class AppModel: ObservableObject {
     var hasContent: Bool { !state.files.isEmpty || !state.texts.isEmpty }
     var totalItemCount: Int { state.files.count + state.texts.count }
 
+    func unlockedItemCount(for filter: StreamFilter) -> Int {
+        switch filter {
+        case .all:
+            state.files.filter { !$0.isLocked }.count + state.texts.filter { !$0.isLocked }.count
+        case .files:
+            state.files.filter { !$0.isLocked }.count
+        case .text:
+            state.texts.filter { !$0.isLocked }.count
+        }
+    }
+
+    func lockedItemCount(for filter: StreamFilter) -> Int {
+        switch filter {
+        case .all:
+            state.files.filter(\.isLocked).count + state.texts.filter(\.isLocked).count
+        case .files:
+            state.files.filter(\.isLocked).count
+        case .text:
+            state.texts.filter(\.isLocked).count
+        }
+    }
+
     var totalFilesSize: Int64 {
         state.files.reduce(0) { $0 + $1.size }
     }
@@ -140,7 +247,12 @@ final class AppModel: ObservableObject {
                 }
             }
         }
-        return items.sorted { $0.createdAt > $1.createdAt }
+        return items.sorted { lhs, rhs in
+            if lhs.isPinned != rhs.isPinned { return lhs.isPinned && !rhs.isPinned }
+            if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
+            if lhs.createdAt != rhs.createdAt { return lhs.createdAt > rhs.createdAt }
+            return lhs.id < rhs.id
+        }
     }
 
     var statusTone: StatusTone {
@@ -214,7 +326,8 @@ final class AppModel: ObservableObject {
         do {
             try paths.prepare()
             token = try paths.loadOrCreateToken()
-            state = try await store.load()
+            let loadedState = try await runSerializedStoreLoad()
+            state = loadedState
             let newServer = LANServer(store: store, token: token)
             server?.stop()
             server = newServer
@@ -294,25 +407,31 @@ final class AppModel: ObservableObject {
     func addFiles(_ urls: [URL]) {
         let uniqueURLs = Array(NSOrderedSet(array: urls).compactMap { $0 as? URL })
         guard !uniqueURLs.isEmpty else { return }
+        let (generation, pendingOrder) = beginStoreMutation()
+        activeAddFilesCount += 1
         isAddingFiles = true
-        Task {
+        enqueueStoreMutation {
+            if let pendingOrder {
+                try? await self.store.applyOrder(pendingOrder)
+            }
             var addedCount = 0
             var firstError: Error?
             for url in uniqueURLs {
                 do {
-                    _ = try await store.addFile(from: url)
+                    _ = try await self.store.addFile(from: url)
                     addedCount += 1
                 } catch {
                     if firstError == nil { firstError = error }
                 }
             }
-            await refresh()
-            isAddingFiles = false
+            await self.refresh(expectedGeneration: generation)
+            self.activeAddFilesCount = max(0, self.activeAddFilesCount - 1)
+            self.isAddingFiles = self.activeAddFilesCount > 0
             if addedCount > 0 {
-                showToast(LocalizedKey.filesAddedToast(count: addedCount, language: language))
+                self.showToast(LocalizedKey.filesAddedToast(count: addedCount, language: self.language))
             }
             if let firstError {
-                presentAlert(title: t(.fileErrorTitle), message: localizedErrorMessage(firstError))
+                self.presentAlert(title: self.t(.fileErrorTitle), message: self.localizedErrorMessage(firstError))
             }
         }
     }
@@ -330,19 +449,26 @@ final class AppModel: ObservableObject {
             presentAlert(title: t(.noticeTitle), message: t(.textTooLong))
             return
         }
+        let (generation, pendingOrder) = beginStoreMutation()
+        activeAddTextsCount += 1
         isAddingText = true
-        Task {
+        enqueueStoreMutation {
             do {
-                _ = try await store.addText(text)
-                if clearDraft {
-                    textDraft = ""
+                if let pendingOrder {
+                    try await self.store.applyOrder(pendingOrder)
                 }
-                await refresh()
-                showToast(t(.addedText))
+                _ = try await self.store.addText(text)
+                if clearDraft {
+                    self.textDraft = ""
+                }
+                await self.refresh(expectedGeneration: generation)
+                self.showToast(self.t(.addedText))
             } catch {
-                presentAlert(title: t(.errorTitle), message: localizedErrorMessage(error))
+                await self.refresh(expectedGeneration: generation)
+                self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
             }
-            isAddingText = false
+            self.activeAddTextsCount = max(0, self.activeAddTextsCount - 1)
+            self.isAddingText = self.activeAddTextsCount > 0
         }
     }
 
@@ -411,66 +537,303 @@ final class AppModel: ObservableObject {
         onOpenSettings?()
     }
 
-    func removeFile(_ file: SharedFile) {
-        Task {
+    func copyLocalIP(_ ip: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(ip, forType: .string)
+        showToast(t(.copiedLocalIP))
+    }
+
+    func openCustomRunnerImporter() {
+        onImportCustomRunnerPanel?()
+    }
+
+    func syncMonitorSamplingMode() {
+        if isMainWindowVisible && isMonitorPanelOpen && workbenchTab == .monitor {
+            monitor.setSamplingMode(.full)
+        } else {
+            monitor.setSamplingMode(computedBackgroundSamplingMode())
+        }
+    }
+
+    func computedBackgroundSamplingMode() -> MonitorSamplingMode {
+        let isStaticRunner: Bool
+        switch runnerKind {
+        case .classic:
+            isStaticRunner = true
+        case .custom:
+            isStaticRunner = (customRunnerMetadata?.frameCount ?? 0) <= 1
+        default:
+            isStaticRunner = false
+        }
+
+        let needsCPUForAnimation = !isStaticRunner && runnerSpeedMode == .cpuResponsive
+        if !needsCPUForAnimation && statusBarMetricStyle == .none {
+            return .idle
+        }
+        return .lightweight(
+            needMemory: statusBarMetricStyle == .memory,
+            needNetwork: statusBarMetricStyle == .network
+        )
+    }
+
+    func importCustomRunner(from urls: [URL], onComplete: (@MainActor () -> Void)? = nil) {
+        guard !urls.isEmpty else { return }
+        let store = customRunnerStore
+        Task.detached(priority: .userInitiated) {
             do {
-                try await store.removeFile(id: file.id)
-                await refresh()
+                let metadata = try store.importFrames(from: urls)
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    RunnerLibrary.invalidateCustomCache()
+                    self.customRunnerMetadata = metadata
+                    self.customRunnerRevision &+= 1
+                    self.runnerKind = .custom
+                    self.showToast(self.t(.customRunnerImportedToast))
+                    onComplete?()
+                }
             } catch {
-                presentAlert(title: t(.errorTitle), message: localizedErrorMessage(error))
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    self.presentAlert(title: self.t(.errorTitle), message: self.t(.customRunnerImportFailed))
+                    onComplete?()
+                }
+            }
+        }
+    }
+
+    func setCustomRunnerUseTemplate(_ enabled: Bool) {
+        do {
+            let updated = try customRunnerStore.updateUseTemplate(enabled)
+            RunnerLibrary.invalidateCustomCache()
+            customRunnerMetadata = updated
+            customRunnerRevision &+= 1
+        } catch {
+            presentAlert(title: t(.errorTitle), message: error.localizedDescription)
+        }
+    }
+
+    func clearCustomRunner() {
+        do {
+            try customRunnerStore.clear()
+            RunnerLibrary.invalidateCustomCache()
+            customRunnerMetadata = nil
+            customRunnerRevision &+= 1
+            if runnerKind == .custom {
+                runnerKind = .rabbit
+            }
+            syncMonitorSamplingMode()
+            showToast(t(.customRunnerClearedToast))
+        } catch {
+            presentAlert(title: t(.errorTitle), message: error.localizedDescription)
+        }
+    }
+
+    func togglePin(_ item: TransferItem) {
+        let nextPinned = !item.isPinned
+        let key = item.key
+        let (generation, pendingOrder) = beginStoreMutation()
+        state = TransferOrdering.setPinned(state, key: key, isPinned: nextPinned)
+
+        enqueueStoreMutation {
+            do {
+                if let pendingOrder {
+                    try await self.store.applyOrder(pendingOrder)
+                }
+                switch key {
+                case .file(let id):
+                    try await self.store.setFilePinned(id: id, isPinned: nextPinned)
+                case .text(let id):
+                    try await self.store.setTextPinned(id: id, isPinned: nextPinned)
+                }
+                await self.refresh(expectedGeneration: generation)
+                self.showToast(self.t(nextPinned ? .pinnedToast : .unpinnedToast))
+            } catch {
+                await self.refresh(expectedGeneration: generation)
+                self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
+            }
+        }
+    }
+
+    func toggleLock(_ item: TransferItem) {
+        let nextLocked = !item.isLocked
+        let key = item.key
+        let (generation, pendingOrder) = beginStoreMutation()
+        state = TransferOrdering.setLocked(state, key: key, isLocked: nextLocked)
+
+        enqueueStoreMutation {
+            do {
+                if let pendingOrder {
+                    try await self.store.applyOrder(pendingOrder)
+                }
+                switch key {
+                case .file(let id):
+                    try await self.store.setFileLocked(id: id, isLocked: nextLocked)
+                case .text(let id):
+                    try await self.store.setTextLocked(id: id, isLocked: nextLocked)
+                }
+                await self.refresh(expectedGeneration: generation)
+                self.showToast(self.t(nextLocked ? .lockedToast : .unlockedToast))
+            } catch {
+                await self.refresh(expectedGeneration: generation)
+                self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
+            }
+        }
+    }
+
+    @discardableResult
+    func previewMoveItem(source: TransferItemKey, target: TransferItemKey) -> Bool {
+        guard source != target else { return false }
+        let updated = TransferOrdering.reorder(state, moving: source, to: target)
+        guard updated != state else { return false }
+        stateMutationGeneration &+= 1
+        state = updated
+        hasPendingReorder = true
+        return true
+    }
+
+    func commitReorderedState() {
+        guard hasPendingReorder else { return }
+        let (generation, pendingOrder) = beginStoreMutation()
+        guard let orderedKeys = pendingOrder else { return }
+        enqueueStoreMutation {
+            do {
+                try await self.store.applyOrder(orderedKeys)
+                await self.refresh(expectedGeneration: generation)
+            } catch {
+                await self.refresh(expectedGeneration: generation)
+                self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
+            }
+        }
+    }
+
+    func removeFile(_ file: SharedFile) {
+        guard !file.isLocked else {
+            showToast(t(.lockedCannotRemove))
+            return
+        }
+        let (generation, pendingOrder) = beginStoreMutation()
+        enqueueStoreMutation {
+            do {
+                if let pendingOrder {
+                    try await self.store.applyOrder(pendingOrder)
+                }
+                try await self.store.removeFile(id: file.id)
+                await self.refresh(expectedGeneration: generation)
+            } catch {
+                await self.refresh(expectedGeneration: generation)
+                self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
             }
         }
     }
 
     func removeText(_ item: SharedText) {
-        Task {
+        guard !item.isLocked else {
+            showToast(t(.lockedCannotRemove))
+            return
+        }
+        let (generation, pendingOrder) = beginStoreMutation()
+        enqueueStoreMutation {
             do {
-                try await store.removeText(id: item.id)
-                await refresh()
+                if let pendingOrder {
+                    try await self.store.applyOrder(pendingOrder)
+                }
+                try await self.store.removeText(id: item.id)
+                await self.refresh(expectedGeneration: generation)
             } catch {
-                presentAlert(title: t(.errorTitle), message: localizedErrorMessage(error))
+                await self.refresh(expectedGeneration: generation)
+                self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
             }
         }
     }
 
     func clearAllFiles() {
-        let count = state.files.count
-        guard count > 0 else { return }
-        Task {
+        guard !state.files.isEmpty else { return }
+        let (generation, pendingOrder) = beginStoreMutation()
+        enqueueStoreMutation {
             do {
-                try await store.clearAllFiles()
-                await refresh()
-                showToast(LocalizedKey.clearedToast(files: true, count: count, language: language))
+                if let pendingOrder {
+                    try await self.store.applyOrder(pendingOrder)
+                }
+                let removed = try await self.store.clearAllFiles()
+                await self.refresh(expectedGeneration: generation)
+                let keptLocked = self.state.files.filter(\.isLocked).count
+                if removed > 0 {
+                    self.showToast(
+                        LocalizedKey.clearedKeepingLockedToast(
+                            files: true,
+                            removed: removed,
+                            keptLocked: keptLocked,
+                            language: self.language
+                        )
+                    )
+                } else if keptLocked > 0 {
+                    self.showToast(self.t(.allItemsLockedHint))
+                }
             } catch {
-                presentAlert(title: t(.errorTitle), message: localizedErrorMessage(error))
+                await self.refresh(expectedGeneration: generation)
+                self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
             }
         }
     }
 
     func clearAllTexts() {
-        let count = state.texts.count
-        guard count > 0 else { return }
-        Task {
+        guard !state.texts.isEmpty else { return }
+        let (generation, pendingOrder) = beginStoreMutation()
+        enqueueStoreMutation {
             do {
-                try await store.clearAllTexts()
-                await refresh()
-                showToast(LocalizedKey.clearedToast(files: false, count: count, language: language))
+                if let pendingOrder {
+                    try await self.store.applyOrder(pendingOrder)
+                }
+                let removed = try await self.store.clearAllTexts()
+                await self.refresh(expectedGeneration: generation)
+                let keptLocked = self.state.texts.filter(\.isLocked).count
+                if removed > 0 {
+                    self.showToast(
+                        LocalizedKey.clearedKeepingLockedToast(
+                            files: false,
+                            removed: removed,
+                            keptLocked: keptLocked,
+                            language: self.language
+                        )
+                    )
+                } else if keptLocked > 0 {
+                    self.showToast(self.t(.allItemsLockedHint))
+                }
             } catch {
-                presentAlert(title: t(.errorTitle), message: localizedErrorMessage(error))
+                await self.refresh(expectedGeneration: generation)
+                self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
             }
         }
     }
 
     func clearAllItems() {
         guard hasContent else { return }
-        Task {
+        let (generation, pendingOrder) = beginStoreMutation()
+        enqueueStoreMutation {
             do {
-                try await store.clearAllFiles()
-                try await store.clearAllTexts()
-                await refresh()
-                showToast(LocalizedKey.clearedAllToast(language: language))
+                if let pendingOrder {
+                    try await self.store.applyOrder(pendingOrder)
+                }
+                let removedFiles = try await self.store.clearAllFiles()
+                let removedTexts = try await self.store.clearAllTexts()
+                let removedTotal = removedFiles + removedTexts
+                await self.refresh(expectedGeneration: generation)
+                let keptLocked = self.lockedItemCount(for: .all)
+                if removedTotal > 0 {
+                    self.showToast(
+                        LocalizedKey.clearedKeepingLockedToast(
+                            files: nil,
+                            removed: removedTotal,
+                            keptLocked: keptLocked,
+                            language: self.language
+                        )
+                    )
+                } else if keptLocked > 0 {
+                    self.showToast(self.t(.allItemsLockedHint))
+                }
             } catch {
-                presentAlert(title: t(.errorTitle), message: localizedErrorMessage(error))
+                await self.refresh(expectedGeneration: generation)
+                self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
             }
         }
     }
@@ -524,6 +887,9 @@ final class AppModel: ObservableObject {
     }
 
     private func presentAlert(title: String, message: String) {
+        if onPresentNativeAlert?(title, message) == true {
+            return
+        }
         alertTitle = title
         alertMessage = message
     }
@@ -535,8 +901,48 @@ final class AppModel: ObservableObject {
         return error.localizedDescription
     }
 
-    private func refresh() async {
+    private func beginStoreMutation() -> (generation: UInt64, pendingOrder: [TransferItemKey]?) {
+        let pendingOrder = hasPendingReorder ? TransferOrdering.unifiedKeys(in: state) : nil
+        hasPendingReorder = false
+        stateMutationGeneration &+= 1
+        return (stateMutationGeneration, pendingOrder)
+    }
+
+    private func runSerializedStoreLoad() async throws -> SharedState {
+        let previous = mutationTail
+        var result: Result<SharedState, Error> = .success(SharedState())
+        let task = Task { @MainActor in
+            await previous?.value
+            do {
+                result = .success(try await self.store.load())
+            } catch {
+                result = .failure(error)
+            }
+        }
+        mutationTail = task
+        await task.value
+        return try result.get()
+    }
+
+    private func enqueueStoreMutation(_ operation: @escaping @MainActor () async -> Void) {
+        let previous = mutationTail
+        let next = Task { @MainActor in
+            await previous?.value
+            await operation()
+        }
+        mutationTail = next
+    }
+
+    private func refresh(expectedGeneration: UInt64? = nil) async {
+        guard !hasPendingReorder else { return }
+        if let expectedGeneration, expectedGeneration != stateMutationGeneration {
+            return
+        }
         let updated = await store.currentState()
+        guard !hasPendingReorder else { return }
+        if let expectedGeneration, expectedGeneration != stateMutationGeneration {
+            return
+        }
         state = updated
         thumbnails.prune(keeping: Set(updated.files.map(\.id)))
     }

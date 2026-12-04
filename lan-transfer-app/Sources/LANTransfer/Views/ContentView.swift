@@ -13,10 +13,14 @@ struct ContentView: View {
     @State private var isDropTargeted = false
 
     private var clearConfirmMessage: String {
+        let hasLocked = model.lockedItemCount(for: model.streamFilter) > 0
         switch model.streamFilter {
-        case .all: model.t(.clearAllConfirm)
-        case .files: model.t(.clearFilesConfirm)
-        case .text: model.t(.clearTextsConfirm)
+        case .all:
+            return model.t(hasLocked ? .clearAllKeepLockedConfirm : .clearAllConfirm)
+        case .files:
+            return model.t(hasLocked ? .clearFilesKeepLockedConfirm : .clearFilesConfirm)
+        case .text:
+            return model.t(hasLocked ? .clearTextsKeepLockedConfirm : .clearTextsConfirm)
         }
     }
 
@@ -24,7 +28,7 @@ struct ContentView: View {
         ZStack(alignment: .bottom) {
             HStack(spacing: 0) {
                 ConnectionRailView(showQRZoom: $showQRZoom)
-                    .frame(width: 276)
+                    .frame(width: 260)
 
                 Rectangle()
                     .fill(BrandTheme.border)
@@ -32,11 +36,23 @@ struct ContentView: View {
 
                 TransferStudioView(
                     thumbnails: model.thumbnails,
+                    monitor: model.monitor,
                     pendingRemoveText: $pendingRemoveText,
                     pendingRemoveFile: $pendingRemoveFile,
                     showClearConfirm: $showClearConfirm,
                     previewImageFile: $previewImageFile
                 )
+                .frame(minWidth: 360, maxWidth: .infinity)
+
+                if model.isMonitorPanelOpen {
+                    Rectangle()
+                        .fill(BrandTheme.border)
+                        .frame(width: 1)
+
+                    MonitorWorkbenchView(monitor: model.monitor)
+                        .frame(width: 296)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
             }
 
             if isDropTargeted {
@@ -50,11 +66,12 @@ struct ContentView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .frame(minWidth: 800, minHeight: 580)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(BrandTheme.canvas)
         .tint(BrandTheme.accent)
         .animation(.easeOut(duration: 0.16), value: model.toast)
         .animation(.easeOut(duration: 0.14), value: isDropTargeted)
+        .animation(.easeOut(duration: 0.18), value: model.isMonitorPanelOpen)
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             loadDroppedFiles(providers)
             return true

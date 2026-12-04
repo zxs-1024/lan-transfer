@@ -297,12 +297,14 @@ struct ConnectionRailView: View {
                 .buttonStyle(.plain)
             }
 
-            HStack(spacing: 5) {
+            HStack(alignment: .top, spacing: 5) {
                 Image(systemName: "menubar.arrow.up.rectangle")
                     .font(.caption2)
+                    .padding(.top, 1)
                 Text(model.t(.statusBarHint))
                     .font(.caption2)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(BrandTheme.textTertiary)
         }

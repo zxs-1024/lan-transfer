@@ -4,6 +4,7 @@ import Security
 public struct AppPaths: Sendable {
     public let rootURL: URL
     public let filesURL: URL
+    public let customRunnerURL: URL
 
     public static let shared = AppPaths()
 
@@ -15,6 +16,7 @@ public struct AppPaths: Sendable {
             self.rootURL = base.appendingPathComponent("LAN Transfer", isDirectory: true)
         }
         filesURL = self.rootURL.appendingPathComponent("files", isDirectory: true)
+        customRunnerURL = self.rootURL.appendingPathComponent("custom-runner", isDirectory: true)
     }
 
     public func prepare() throws {

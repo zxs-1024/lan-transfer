@@ -27,6 +27,32 @@ public enum LocalizedKey: CaseIterable, Sendable {
     case fileCount, textCount, charactersUnit, serverPort, localNetwork, networkInterfaces
     case storagePath, openStorageFolder, storageDescription, statusBarHint
     case shortcutSubmitHint, shortcutPasteHint
+    // Device monitor & status bar runner
+    case cpu, cpuSystem, cpuUser, cpuIdle
+    case memory, memoryPressure, memoryApp, memoryWired, memoryCompressed
+    case storage, storageUsedSuffix
+    case battery, batteryPowerSource, batterySourceBattery, batterySourceAdapter, batterySourceCharging
+    case batteryMaxCapacity, batteryCycles, batteryTemperature, batteryNoBattery
+    case network, networkWiFi, networkEthernet, networkOther, networkDisconnected
+    case networkLocalIP, networkUpload, networkDownload, copiedLocalIP
+    case actionActivityMonitor
+    case tabMonitor, tabZodiac, tabCustom
+    case showWorkbench, hideWorkbench, showMonitorButton
+    case runnerPickerTitle, runnerSpeedTitle, runnerPaletteTitle
+    case palettePaperCutRed, paletteMonochrome
+    case speedCPUResponsive, speedSteady, speedPaused
+    case statusBarMetricTitle, metricNone, metricCPU, metricMemory, metricNetwork
+    case runnerRat, runnerOx, runnerTiger, runnerRabbit, runnerDragon, runnerSnake
+    case runnerHorse, runnerGoat, runnerMonkey, runnerRooster, runnerDog, runnerPig
+    case runnerClassic, runnerCustom
+    case statusBarSection, statusBarRunner
+    case customRunnerTitle, customRunnerHint, customRunnerEmpty, customRunnerImport, customRunnerReplace
+    case customRunnerClear, customRunnerTemplateToggle, customRunnerOpaqueHint
+    case customRunnerImportedToast, customRunnerClearedToast, customRunnerImportFailed
+    // Transfer pin, lock & reorder
+    case pinItem, unpinItem, pinnedSection, pinnedToast, unpinnedToast, dragToReorder, dragDisabledWhileSearching
+    case lockItem, unlockItem, lockedBadge, lockedToast, unlockedToast, lockedCannotRemove, itemLockedError
+    case allItemsLockedHint, clearAllKeepLockedConfirm, clearFilesKeepLockedConfirm, clearTextsKeepLockedConfirm
 
     public var english: String {
         switch self {
@@ -142,9 +168,103 @@ public enum LocalizedKey: CaseIterable, Sendable {
         case .storagePath: "Folder"
         case .openStorageFolder: "Show in Finder"
         case .storageDescription: "Shared copies are stored locally in Application Support. Removing a shared file never deletes your original."
-        case .statusBarHint: "Close or minimize hides to the status bar"
+        case .statusBarHint: "Click the status bar zodiac icon anytime to open or hide"
         case .shortcutSubmitHint: "⌘↩"
         case .shortcutPasteHint: "⌘V"
+        case .cpu: "CPU"
+        case .cpuSystem: "System"
+        case .cpuUser: "User"
+        case .cpuIdle: "Idle"
+        case .memory: "Memory"
+        case .memoryPressure: "Pressure"
+        case .memoryApp: "App"
+        case .memoryWired: "Wired"
+        case .memoryCompressed: "Compressed"
+        case .storage: "Storage"
+        case .storageUsedSuffix: "used"
+        case .battery: "Battery"
+        case .batteryPowerSource: "Power"
+        case .batterySourceBattery: "Battery"
+        case .batterySourceAdapter: "Adapter"
+        case .batterySourceCharging: "Charging"
+        case .batteryMaxCapacity: "Health"
+        case .batteryCycles: "Cycles"
+        case .batteryTemperature: "Temp"
+        case .batteryNoBattery: "AC Power · No Battery"
+        case .network: "Network"
+        case .networkWiFi: "Wi-Fi"
+        case .networkEthernet: "Ethernet"
+        case .networkOther: "Connected"
+        case .networkDisconnected: "Disconnected"
+        case .networkLocalIP: "Local IP"
+        case .networkUpload: "Upload"
+        case .networkDownload: "Download"
+        case .copiedLocalIP: "Local IP copied"
+        case .actionActivityMonitor: "Activity Monitor"
+        case .tabMonitor: "Monitor"
+        case .tabZodiac: "Zodiac"
+        case .tabCustom: "Custom"
+        case .showWorkbench: "Show device monitor & zodiac panel"
+        case .hideWorkbench: "Collapse device monitor panel"
+        case .showMonitorButton: "Show Monitor"
+        case .runnerPickerTitle: "Chinese Paper-Cut Zodiac"
+        case .runnerSpeedTitle: "Animation Speed"
+        case .runnerPaletteTitle: "Paper-Cut Style"
+        case .palettePaperCutRed: "Paper-Cut Red"
+        case .paletteMonochrome: "Monochrome"
+        case .speedCPUResponsive: "CPU Load"
+        case .speedSteady: "Steady"
+        case .speedPaused: "Static"
+        case .statusBarMetricTitle: "Menu Bar Readout"
+        case .metricNone: "Off"
+        case .metricCPU: "CPU"
+        case .metricMemory: "Mem"
+        case .metricNetwork: "Net"
+        case .runnerRat: "Rat"
+        case .runnerOx: "Ox"
+        case .runnerTiger: "Tiger"
+        case .runnerRabbit: "Rabbit"
+        case .runnerDragon: "Dragon"
+        case .runnerSnake: "Snake"
+        case .runnerHorse: "Horse"
+        case .runnerGoat: "Goat"
+        case .runnerMonkey: "Monkey"
+        case .runnerRooster: "Rooster"
+        case .runnerDog: "Dog"
+        case .runnerPig: "Pig"
+        case .runnerClassic: "Classic"
+        case .runnerCustom: "Custom"
+        case .statusBarSection: "Status Bar & Zodiac Runner"
+        case .statusBarRunner: "Icon Runner"
+        case .customRunnerTitle: "Custom Runner"
+        case .customRunnerHint: "Import an animated GIF or 1–24 PNG/JPG/WebP frames for your menu bar runner."
+        case .customRunnerEmpty: "No custom icon imported yet"
+        case .customRunnerImport: "Import GIF / Frames…"
+        case .customRunnerReplace: "Replace GIF / Frames…"
+        case .customRunnerClear: "Remove Custom Icon"
+        case .customRunnerTemplateToggle: "Monochrome template (auto light/dark)"
+        case .customRunnerOpaqueHint: "Opaque image detected — color mode kept by default. Transparent PNG/GIF works best for template silhouettes."
+        case .customRunnerImportedToast: "Custom status bar runner updated"
+        case .customRunnerClearedToast: "Custom runner removed"
+        case .customRunnerImportFailed: "Could not read any valid image frames from the selected files."
+        case .pinItem: "Pin to top"
+        case .unpinItem: "Unpin"
+        case .pinnedSection: "Pinned"
+        case .pinnedToast: "Pinned to top"
+        case .unpinnedToast: "Unpinned"
+        case .dragToReorder: "Drag to reorder"
+        case .dragDisabledWhileSearching: "Clear search to drag-reorder"
+        case .lockItem: "Lock"
+        case .unlockItem: "Unlock"
+        case .lockedBadge: "Locked"
+        case .lockedToast: "Locked — protected from deletion"
+        case .unlockedToast: "Unlocked"
+        case .lockedCannotRemove: "Locked — unlock before removing"
+        case .itemLockedError: "This item is locked. Unlock it before removing."
+        case .allItemsLockedHint: "All items are locked"
+        case .clearAllKeepLockedConfirm: "Remove all unlocked files and text? Locked items will be kept, and original files on your Mac are not affected."
+        case .clearFilesKeepLockedConfirm: "Remove all unlocked files? Locked files will be kept, and original files on your Mac are not affected."
+        case .clearTextsKeepLockedConfirm: "Remove all unlocked text items? Locked items will be kept."
         }
     }
 
@@ -262,9 +382,103 @@ public enum LocalizedKey: CaseIterable, Sendable {
         case .storagePath: "目录"
         case .openStorageFolder: "在 Finder 中显示"
         case .storageDescription: "共享副本保存在 Application Support 中。移除共享文件不会删除你的原文件。"
-        case .statusBarHint: "关闭或最小化后自动收起到状态栏"
+        case .statusBarHint: "点击顶部状态栏生肖图标可随时呼出或隐藏"
         case .shortcutSubmitHint: "⌘↩"
         case .shortcutPasteHint: "⌘V"
+        case .cpu: "CPU"
+        case .cpuSystem: "系统"
+        case .cpuUser: "用户"
+        case .cpuIdle: "闲置"
+        case .memory: "内存"
+        case .memoryPressure: "压力"
+        case .memoryApp: "App 内存"
+        case .memoryWired: "联动"
+        case .memoryCompressed: "压缩"
+        case .storage: "储存"
+        case .storageUsedSuffix: "已使用"
+        case .battery: "电池"
+        case .batteryPowerSource: "电源"
+        case .batterySourceBattery: "电池"
+        case .batterySourceAdapter: "适配器"
+        case .batterySourceCharging: "充电中"
+        case .batteryMaxCapacity: "最大容量"
+        case .batteryCycles: "循环"
+        case .batteryTemperature: "温度"
+        case .batteryNoBattery: "电源供电 · 无内置电池"
+        case .network: "网络"
+        case .networkWiFi: "Wi-Fi"
+        case .networkEthernet: "以太网"
+        case .networkOther: "已连接"
+        case .networkDisconnected: "未连接"
+        case .networkLocalIP: "本地 IP"
+        case .networkUpload: "上传"
+        case .networkDownload: "下载"
+        case .copiedLocalIP: "已复制本地 IP"
+        case .actionActivityMonitor: "打开活动监视器"
+        case .tabMonitor: "监控"
+        case .tabZodiac: "生肖"
+        case .tabCustom: "自制"
+        case .showWorkbench: "展开设备监控与生肖面板"
+        case .hideWorkbench: "收起设备监控面板"
+        case .showMonitorButton: "展开设备监控"
+        case .runnerPickerTitle: "十二生肖剪纸跑者"
+        case .runnerSpeedTitle: "奔跑速度"
+        case .runnerPaletteTitle: "剪纸配色"
+        case .palettePaperCutRed: "中国红剪纸"
+        case .paletteMonochrome: "黑白镂空"
+        case .speedCPUResponsive: "随 CPU"
+        case .speedSteady: "恒定"
+        case .speedPaused: "静止"
+        case .statusBarMetricTitle: "状态栏数值"
+        case .metricNone: "无"
+        case .metricCPU: "CPU"
+        case .metricMemory: "内存"
+        case .metricNetwork: "网速"
+        case .runnerRat: "子鼠"
+        case .runnerOx: "丑牛"
+        case .runnerTiger: "寅虎"
+        case .runnerRabbit: "卯兔"
+        case .runnerDragon: "辰龙"
+        case .runnerSnake: "巳蛇"
+        case .runnerHorse: "午马"
+        case .runnerGoat: "未羊"
+        case .runnerMonkey: "申猴"
+        case .runnerRooster: "酉鸡"
+        case .runnerDog: "戌狗"
+        case .runnerPig: "亥猪"
+        case .runnerClassic: "经典"
+        case .runnerCustom: "自制"
+        case .statusBarSection: "状态栏与生肖跑者"
+        case .statusBarRunner: "状态栏图标"
+        case .customRunnerTitle: "自制跑者"
+        case .customRunnerHint: "导入动态 GIF 或 1–24 张 PNG/JPG/WebP 序列帧作为顶部状态栏动画。"
+        case .customRunnerEmpty: "尚未导入自制图标"
+        case .customRunnerImport: "导入 GIF / 序列帧…"
+        case .customRunnerReplace: "替换 GIF / 序列帧…"
+        case .customRunnerClear: "清除自制图标"
+        case .customRunnerTemplateToggle: "单色模板（自动适配深浅色）"
+        case .customRunnerOpaqueHint: "检测到不透明背景，已默认保留原色；透明背景 PNG/GIF 适配模板效果最佳。"
+        case .customRunnerImportedToast: "已更新自制状态栏跑者"
+        case .customRunnerClearedToast: "已清除自制跑者"
+        case .customRunnerImportFailed: "未能从所选文件中读取有效图片帧。"
+        case .pinItem: "置顶"
+        case .unpinItem: "取消置顶"
+        case .pinnedSection: "已置顶"
+        case .pinnedToast: "已置顶到列表顶部"
+        case .unpinnedToast: "已取消置顶"
+        case .dragToReorder: "拖拽调整顺序"
+        case .dragDisabledWhileSearching: "清空搜索词后可拖拽排序"
+        case .lockItem: "锁定"
+        case .unlockItem: "解锁"
+        case .lockedBadge: "已锁定"
+        case .lockedToast: "已锁定，不会被删除"
+        case .unlockedToast: "已解锁"
+        case .lockedCannotRemove: "已锁定，解锁后才能移除"
+        case .itemLockedError: "该条目已锁定，请先解锁后再移除。"
+        case .allItemsLockedHint: "当前列表条目均已锁定"
+        case .clearAllKeepLockedConfirm: "清空全部未锁定的文件和文本？已锁定的条目将被保留，本机原文件不会受影响。"
+        case .clearFilesKeepLockedConfirm: "清空全部未锁定的文件？已锁定的文件将被保留，本机原文件不会受影响。"
+        case .clearTextsKeepLockedConfirm: "清空全部未锁定的文本？已锁定的文本将被保留。"
         }
     }
 
@@ -293,6 +507,41 @@ public enum LocalizedKey: CaseIterable, Sendable {
         language == .zh ? "已清空全部共享内容" : "Cleared all shared items"
     }
 
+    public static func clearedKeepingLockedToast(
+        files: Bool?,
+        removed: Int,
+        keptLocked: Int,
+        language: AppLanguage
+    ) -> String {
+        guard keptLocked > 0 else {
+            if let files {
+                return clearedToast(files: files, count: removed, language: language)
+            }
+            return clearedAllToast(language: language)
+        }
+        if language == .zh {
+            switch files {
+            case true?:
+                return "已清空 \(removed) 个未锁定文件（保留 \(keptLocked) 个已锁定）"
+            case false?:
+                return "已清空 \(removed) 条未锁定文本（保留 \(keptLocked) 条已锁定）"
+            case nil:
+                return "已清空 \(removed) 项未锁定内容（保留 \(keptLocked) 项已锁定）"
+            }
+        }
+        switch files {
+        case true?:
+            let itemWord = removed == 1 ? "file" : "files"
+            return "Cleared \(removed) unlocked \(itemWord) (\(keptLocked) locked kept)"
+        case false?:
+            let itemWord = removed == 1 ? "text" : "texts"
+            return "Cleared \(removed) unlocked \(itemWord) (\(keptLocked) locked kept)"
+        case nil:
+            let itemWord = removed == 1 ? "item" : "items"
+            return "Cleared \(removed) unlocked \(itemWord) (\(keptLocked) locked kept)"
+        }
+    }
+
     public static func countLabel(count: Int, files: Bool, language: AppLanguage) -> String {
         if language == .zh {
             return files ? "\(count) 个文件" : "\(count) 条文本"
@@ -301,5 +550,12 @@ public enum LocalizedKey: CaseIterable, Sendable {
             return count == 1 ? "1 file" : "\(count) files"
         }
         return count == 1 ? "1 text" : "\(count) texts"
+    }
+
+    public static func customRunnerFramesSummary(count: Int, language: AppLanguage) -> String {
+        if language == .zh {
+            return "已加载 \(count) 帧"
+        }
+        return count == 1 ? "1 frame loaded" : "\(count) frames loaded"
     }
 }

@@ -779,6 +779,22 @@ enum PhonePageAssets {
       background: var(--signal-soft);
     }
 
+    .item-row.is-pinned {
+      background: color-mix(in srgb, var(--accent-soft) 36%, transparent);
+    }
+
+    .pin-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 650;
+      color: var(--accent-on-soft);
+      background: var(--accent-soft);
+      vertical-align: middle;
+    }
+
     .item-row.file-row {
       grid-template-columns: 48px minmax(0, 1fr) 44px;
       align-items: center;
@@ -860,6 +876,7 @@ enum PhonePageAssets {
       font-size: 12.5px;
       font-variant-numeric: tabular-nums;
       display: flex;
+      align-items: center;
       flex-wrap: wrap;
       gap: 4px 8px;
     }
@@ -1304,6 +1321,7 @@ enum PhonePageAssets {
           filesOne: '1 file',
           filesMany: '{n} files',
           chars: 'chars',
+          pinned: 'Pinned',
           emptyTitle: 'Nothing shared yet',
           emptyHint: 'Drop files or paste text on your Mac, then tap Refresh.',
           privacy: 'Only people on this local network with this link can view its contents.',
@@ -1343,6 +1361,7 @@ enum PhonePageAssets {
           filesOne: '1 个文件',
           filesMany: '{n} 个文件',
           chars: '字符',
+          pinned: '置顶',
           emptyTitle: '暂无共享内容',
           emptyHint: '在 Mac 上拖入文件或粘贴文本后，点击刷新即可查看。',
           privacy: '仅同一局域网内持有此链接的设备可查看内容。',
@@ -1597,8 +1616,15 @@ enum PhonePageAssets {
 
           const meta = document.createElement('div');
           meta.className = 'item-meta';
+          if (item.isPinned) {
+            row.classList.add('is-pinned');
+            const badge = document.createElement('span');
+            badge.className = 'pin-badge';
+            badge.textContent = t('pinned');
+            meta.appendChild(badge);
+          }
           const formattedDate = formatDate(item.createdAt, lang);
-          meta.textContent = `${item.text.length.toLocaleString()} ${t('chars')}${formattedDate ? ' · ' + formattedDate : ''}`;
+          meta.appendChild(document.createTextNode(`${item.text.length.toLocaleString()} ${t('chars')}${formattedDate ? ' · ' + formattedDate : ''}`));
           content.appendChild(meta);
 
           const copyBtn = document.createElement('button');
@@ -1684,8 +1710,15 @@ enum PhonePageAssets {
 
           const meta = document.createElement('div');
           meta.className = 'item-meta';
+          if (file.isPinned) {
+            row.classList.add('is-pinned');
+            const badge = document.createElement('span');
+            badge.className = 'pin-badge';
+            badge.textContent = t('pinned');
+            meta.appendChild(badge);
+          }
           const formattedDate = formatDate(file.createdAt, lang);
-          meta.textContent = `${formatBytes(file.size)}${formattedDate ? ' · ' + formattedDate : ''}`;
+          meta.appendChild(document.createTextNode(`${formatBytes(file.size)}${formattedDate ? ' · ' + formattedDate : ''}`));
           content.append(name, meta);
 
           const link = document.createElement('a');
