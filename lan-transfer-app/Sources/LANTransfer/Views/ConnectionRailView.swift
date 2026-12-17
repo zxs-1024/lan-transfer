@@ -2,8 +2,11 @@ import SwiftUI
 import LANTransferCore
 
 struct ConnectionRailView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var model: AppModel
     @Binding var showQRZoom: Bool
+    @State private var isQRHovered = false
+    @State private var isDropDockHovered = false
 
     private var isLinkCopied: Bool {
         model.copiedToken == "share-link"
@@ -29,7 +32,7 @@ struct ConnectionRailView: View {
         .padding(.top, 38)
         .padding(.bottom, 14)
         .frame(maxHeight: .infinity, alignment: .topLeading)
-        .background(BrandTheme.surfaceElevated)
+        .background(NativeSidebarMaterial(material: .sidebar, blendingMode: .behindWindow))
     }
 
     private var shouldShowWarningCard: Bool {
@@ -53,21 +56,15 @@ struct ConnectionRailView: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                Button {
+                NativeIconButton(
+                    systemImage: "arrow.clockwise",
+                    help: model.t(.refreshNetwork),
+                    size: 26,
+                    iconFont: .caption.weight(.semibold),
+                    cornerRadius: 7
+                ) {
                     model.refreshNetwork()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(BrandTheme.textSecondary)
-                        .frame(width: 26, height: 26)
-                        .background(BrandTheme.surface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .stroke(BrandTheme.border, lineWidth: 1)
-                        )
                 }
-                .buttonStyle(.plain)
-                .help(model.t(.refreshNetwork))
             }
 
             HStack(spacing: 8) {
@@ -110,7 +107,7 @@ struct ConnectionRailView: View {
     }
 
     private var qrStageCard: some View {
-        SurfaceCard(padding: 13) {
+        SurfaceCard(padding: 13, translucent: true) {
             VStack(spacing: 11) {
                 Button {
                     if model.qrImage != nil {
@@ -126,43 +123,31 @@ struct ConnectionRailView: View {
                         if model.qrImage != nil {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
                                 .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(Color(nsColor: .darkGray))
+                                .foregroundStyle(isQRHovered ? BrandTheme.accent : Color(nsColor: .darkGray))
                                 .padding(5)
-                                .background(Color.white.opacity(0.92), in: Circle())
-                                .overlay(Circle().stroke(Color.black.opacity(0.08), lineWidth: 1))
+                                .background(Color.white.opacity(isQRHovered ? 0.98 : 0.90), in: Circle())
+                                .overlay(Circle().stroke(Color.black.opacity(0.08), lineWidth: 0.75))
                                 .padding(6)
                         }
                     }
+                    .scaleEffect(!reduceMotion && isQRHovered && model.qrImage != nil ? 1.015 : 1.0)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isQRHovered)
                 }
                 .buttonStyle(.plain)
                 .disabled(model.qrImage == nil)
                 .help(model.t(.clickToZoom))
+                .onHover { isQRHovered = $0 }
 
                 if model.addresses.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 5) {
                             ForEach(model.addresses) { address in
-                                let selected = address.id == model.activeAddress?.id
-                                Button {
+                                HoverAddressChip(
+                                    label: address.displayLabel,
+                                    selected: address.id == model.activeAddress?.id
+                                ) {
                                     model.selectAddress(address)
-                                } label: {
-                                    Text(address.displayLabel)
-                                        .font(.caption2.weight(selected ? .semibold : .medium).monospacedDigit())
-                                        .foregroundStyle(selected ? BrandTheme.accentOnSoft : BrandTheme.textSecondary)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 3)
-                                        .background(
-                                            selected ? BrandTheme.accentSoft : BrandTheme.surfaceElevated,
-                                            in: Capsule()
-                                        )
-                                        .overlay(
-                                            Capsule().stroke(
-                                                selected ? BrandTheme.accent : BrandTheme.border,
-                                                lineWidth: 1
-                                            )
-                                        )
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                     }
@@ -177,11 +162,7 @@ struct ConnectionRailView: View {
                     .padding(.horizontal, 9)
                     .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(BrandTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .stroke(BrandTheme.border, lineWidth: 1)
-                    )
+                    .background(BrandTheme.controlFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
 
                 HStack(spacing: 7) {
                     Button(action: model.copyShareLink) {
@@ -253,14 +234,23 @@ struct ConnectionRailView: View {
             .padding(.horizontal, 11)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
-            .background(BrandTheme.surface.opacity(0.75), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .background(
+                isDropDockHovered ? BrandTheme.surfaceMaterialCard : BrandTheme.surfaceMaterialCard.opacity(0.75),
+                in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .stroke(BrandTheme.accent.opacity(0.45), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+                    .stroke(
+                        BrandTheme.accent.opacity(isDropDockHovered ? 0.68 : 0.36),
+                        style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])
+                    )
             )
+            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(model.isAddingFiles)
+        .onHover { isDropDockHovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isDropDockHovered)
     }
 
     private var railFooter: some View {
@@ -285,16 +275,8 @@ struct ConnectionRailView: View {
                         Text(model.t(.settings))
                             .font(.caption.weight(.medium))
                     }
-                    .foregroundStyle(BrandTheme.textSecondary)
-                    .padding(.horizontal, 9)
-                    .frame(height: 24)
-                    .background(BrandTheme.surface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .stroke(BrandTheme.border, lineWidth: 1)
-                    )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(StudioButtonStyle(role: .secondary, height: 24, cornerRadius: 7, horizontalPadding: 9))
             }
 
             HStack(alignment: .top, spacing: 5) {
@@ -349,7 +331,39 @@ struct QRCodeTile: View {
         .background(Color.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(BrandTheme.border, lineWidth: 1)
+                .stroke(BrandTheme.borderSubtle, lineWidth: 1)
         )
+    }
+}
+
+private struct HoverAddressChip: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    let label: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(.caption2.weight(selected ? .semibold : .medium).monospacedDigit())
+                .foregroundStyle(selected ? BrandTheme.accentOnSoft : (isHovered ? BrandTheme.textPrimary : BrandTheme.textSecondary))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                    selected ? BrandTheme.accentSoft : (isHovered ? BrandTheme.controlHover : BrandTheme.controlFill),
+                    in: Capsule()
+                )
+                .overlay(
+                    Capsule().stroke(
+                        selected ? BrandTheme.accent.opacity(0.65) : .clear,
+                        lineWidth: 0.75
+                    )
+                )
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
     }
 }

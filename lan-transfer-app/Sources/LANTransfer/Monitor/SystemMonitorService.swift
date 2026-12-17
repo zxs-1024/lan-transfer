@@ -224,62 +224,61 @@ private final class NativeTelemetryCollector: @unchecked Sendable {
     // MARK: - Storage
 
     private func sampleStorage() -> StorageMetrics {
-        let rootURL = URL(fileURLWithPath: "/")
-        guard let values = try? rootURL.resourceValues(forKeys: [
+        let keys: Set<URLResourceKey> = [
             .volumeTotalCapacityKey,
             .volumeAvailableCapacityForImportantUsageKey,
             .volumeAvailableCapacityKey
-        ]) else {
-            return .zero
+        ]
+        // Query user home container first for App Sandbox compatibility, then fall back to root volume.
+        let candidates = [
+            URL(fileURLWithPath: NSHomeDirectory()),
+            URL(fileURLWithPath: "/")
+        ]
+        for candidate in candidates {
+            guard let values = try? candidate.resourceValues(forKeys: keys),
+                  let totalValue = values.volumeTotalCapacity,
+                  totalValue > 0 else {
+                continue
+            }
+            let total = Int64(totalValue)
+            let available: Int64
+            if let important = values.volumeAvailableCapacityForImportantUsage {
+                available = important
+            } else {
+                available = Int64(values.volumeAvailableCapacity ?? 0)
+            }
+            return StorageMetrics.compute(totalBytes: total, availableBytes: available)
         }
-        let total = Int64(values.volumeTotalCapacity ?? 0)
-        let available: Int64
-        if let important = values.volumeAvailableCapacityForImportantUsage {
-            available = important
-        } else {
-            available = Int64(values.volumeAvailableCapacity ?? 0)
-        }
-        return StorageMetrics.compute(totalBytes: total, availableBytes: available)
+        return .zero
     }
 
     // MARK: - Battery
 
     private func sampleBattery() -> BatteryMetrics? {
-        var chargePercent: Double?
-        var powerSource: BatteryPowerSource = .acPower
-        var foundBatterySource = false
+        var iopsBattery: BatteryMetrics?
 
+        // Primary App Sandbox-safe path via public IOKit Power Sources API
         if let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
            let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] {
             for item in list {
                 guard let desc = IOPSGetPowerSourceDescription(blob, item)?.takeUnretainedValue() as? [String: Any] else {
                     continue
                 }
-                if let type = desc[kIOPSTypeKey] as? String, type == kIOPSInternalBatteryType {
-                    foundBatterySource = true
-                    let current = desc[kIOPSCurrentCapacityKey] as? Double ?? 0
-                    let maxCap = desc[kIOPSMaxCapacityKey] as? Double ?? 100
-                    if maxCap > 0 {
-                        chargePercent = (current / maxCap) * 100.0
-                    }
-                    let isCharging = (desc[kIOPSIsChargingKey] as? Bool) ?? false
-                    let state = desc[kIOPSPowerSourceStateKey] as? String
-                    if isCharging {
-                        powerSource = .charging
-                    } else if state == kIOPSACPowerValue {
-                        powerSource = .acPower
-                    } else {
-                        powerSource = .battery
-                    }
+                if let parsed = BatteryMetrics.fromPowerSourceDescription(desc) {
+                    iopsBattery = parsed
                     break
                 }
             }
         }
 
+        var chargePercent = iopsBattery?.chargePercent
+        var powerSource = iopsBattery?.powerSource ?? .acPower
+        var foundBatterySource = iopsBattery != nil
         var cycleCount: Int?
         var temperatureCelsius: Double?
         var maxCapacityPercent: Double?
 
+        // Optional enrichment from AppleSmartBattery (may be unavailable under strict App Sandbox)
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
         if service != 0 {
             defer { IOObjectRelease(service) }
@@ -296,10 +295,12 @@ private final class NativeTelemetryCollector: @unchecked Sendable {
                     }
                 }
 
-                if let isCharging = dict["IsCharging"] as? Bool, isCharging {
-                    powerSource = .charging
-                } else if let ext = dict["ExternalConnected"] as? Bool {
-                    powerSource = ext ? .acPower : .battery
+                if iopsBattery == nil {
+                    if let isCharging = dict["IsCharging"] as? Bool, isCharging {
+                        powerSource = .charging
+                    } else if let ext = dict["ExternalConnected"] as? Bool {
+                        powerSource = ext ? .acPower : .battery
+                    }
                 }
 
                 if let cycles = numberValue(dict["CycleCount"]) {

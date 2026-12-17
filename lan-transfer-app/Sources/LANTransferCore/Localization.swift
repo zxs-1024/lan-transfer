@@ -53,14 +53,35 @@ public enum LocalizedKey: CaseIterable, Sendable {
     case pinItem, unpinItem, pinnedSection, pinnedToast, unpinnedToast, dragToReorder, dragDisabledWhileSearching
     case lockItem, unlockItem, lockedBadge, lockedToast, unlockedToast, lockedCannotRemove, itemLockedError
     case allItemsLockedHint, clearAllKeepLockedConfirm, clearFilesKeepLockedConfirm, clearTextsKeepLockedConfirm
+    // Studio header & native macOS menu bar
+    case studioTitle, doubleClickToCopyHint
+    case menuFile, menuEdit, menuView, menuWindow
+    case menuAddFiles, menuCloseToStatusBar, menuMinimizeToStatusBar, menuHideApp
+    case menuUndo, menuUndoRemove, menuRedo, menuCut, menuCopy, menuPaste, menuSelectAll
+    case menuToggleMonitor, menuKeepWindowOnTop, menuRefreshNetwork, menuCopyShareLink
+    // P1 workflow enhancements
+    case pinWindow, unpinWindow, pinWindowHint
+    case dockVisibilityTitle, dockModeMenuBarOnly, dockModeDockAndMenuBar, dockVisibilityHint
+    case statusBarDropTooltip, statusBarDropTip
+    case undoAction, removedFileToast, removedTextToast, restoredItemToast, undoExpiredError
+    case settingsTabGeneral, settingsTabStatusBar, settingsTabNetwork
+    case openZodiacGallery, openZodiacGalleryHint, currentRunnerLabel
+    // P2 bidirectional transfer & global hotkeys
+    case fromPhoneBadge, receivedFromPhoneTextToast
+    case settingsTabShortcuts, shortcutsSection, enableGlobalHotkeys, enableGlobalHotkeysHint
+    case hotkeyToggleWindow, hotkeyToggleWindowHint
+    case hotkeyShareClipboard, hotkeyShareClipboardHint
+    case hotkeyRecordPrompt, hotkeyNotSet, hotkeyClear, hotkeyResetDefaults
+    case hotkeyInvalidHint, hotkeyConflictHint, hotkeyNoPermissionNote
+    case clipboardNoShareableContent, clipboardImageSharedToast
 
     public var english: String {
         switch self {
         case .appName: "LAN Transfer"
         case .tagline: "Instant Mac ↔ Phone LAN transfer"
         case .phoneAccess: "Phone Connect"
-        case .shareHintEmpty: "Scan now or drop content — refreshes live."
-        case .shareHintReady: "Scan with your phone camera to view."
+        case .shareHintEmpty: "Scan now to send or receive files and text."
+        case .shareHintReady: "Scan with your phone to receive or send items."
         case .waitingNetwork: "No Wi-Fi or Ethernet"
         case .waitingServer: "Starting server..."
         case .notConnected: "Server is not running"
@@ -99,7 +120,7 @@ public enum LocalizedKey: CaseIterable, Sendable {
         case .saveCopy: "Save a copy…"
         case .reveal: "Show in Finder"
         case .openFile: "Open"
-        case .quickPreview: "Preview image"
+        case .quickPreview: "Quick Look"
         case .remove: "Remove"
         case .copy: "Copy"
         case .clearAll: "Clear all"
@@ -115,7 +136,7 @@ public enum LocalizedKey: CaseIterable, Sendable {
         case .noMatchesHint: "Try a different keyword or clear the search filter."
         case .clearSearch: "Clear search"
         case .emptyStudioTitle: "Ready to beam"
-        case .emptyStudioHint: "Drop files anywhere or paste text above — your phone can grab them right away."
+        case .emptyStudioHint: "Drop files, paste text above, or scan the QR code to send from your phone."
         case .statusStarting: "Starting local server"
         case .statusReady: "Phone sharing is ready"
         case .statusFailed: "Local server could not start"
@@ -265,6 +286,66 @@ public enum LocalizedKey: CaseIterable, Sendable {
         case .clearAllKeepLockedConfirm: "Remove all unlocked files and text? Locked items will be kept, and original files on your Mac are not affected."
         case .clearFilesKeepLockedConfirm: "Remove all unlocked files? Locked files will be kept, and original files on your Mac are not affected."
         case .clearTextsKeepLockedConfirm: "Remove all unlocked text items? Locked items will be kept."
+        case .studioTitle: "Transfer Stream"
+        case .doubleClickToCopyHint: "Double-click to copy"
+        case .menuFile: "File"
+        case .menuEdit: "Edit"
+        case .menuView: "View"
+        case .menuWindow: "Window"
+        case .menuAddFiles: "Add Files…"
+        case .menuCloseToStatusBar: "Close to Status Bar"
+        case .menuMinimizeToStatusBar: "Minimize to Status Bar"
+        case .menuHideApp: "Hide LAN Transfer"
+        case .menuUndo: "Undo"
+        case .menuUndoRemove: "Undo Remove"
+        case .menuRedo: "Redo"
+        case .menuCut: "Cut"
+        case .menuCopy: "Copy"
+        case .menuPaste: "Paste"
+        case .menuSelectAll: "Select All"
+        case .menuToggleMonitor: "Toggle Device Monitor"
+        case .menuKeepWindowOnTop: "Keep Window on Top"
+        case .menuRefreshNetwork: "Refresh Network"
+        case .menuCopyShareLink: "Copy Share Link"
+        case .pinWindow: "Keep Window on Top"
+        case .unpinWindow: "Unpin Window from Top"
+        case .pinWindowHint: "Float LAN Transfer above Finder and other apps while dragging files."
+        case .dockVisibilityTitle: "App Visibility"
+        case .dockModeMenuBarOnly: "Menu Bar Only"
+        case .dockModeDockAndMenuBar: "Dock & Menu Bar"
+        case .dockVisibilityHint: "Menu Bar Only keeps the Dock clean and prevents Dock flicker when toggling the window."
+        case .statusBarDropTooltip: "LAN Transfer — Click to open · Drop files to share"
+        case .statusBarDropTip: "Tip: Drag files or screenshots directly onto the menu bar icon to share without opening the window."
+        case .undoAction: "Undo"
+        case .removedFileToast: "File removed"
+        case .removedTextToast: "Text removed"
+        case .restoredItemToast: "Item restored"
+        case .undoExpiredError: "This item can no longer be restored."
+        case .settingsTabGeneral: "General"
+        case .settingsTabStatusBar: "Status Bar"
+        case .settingsTabNetwork: "Network & Storage"
+        case .openZodiacGallery: "Customize in Main Window…"
+        case .openZodiacGalleryHint: "Pick from 12 Chinese paper-cut zodiac runners or import custom GIF / image frames."
+        case .currentRunnerLabel: "Active Runner"
+        case .fromPhoneBadge: "Phone"
+        case .receivedFromPhoneTextToast: "Received text from phone"
+        case .settingsTabShortcuts: "Shortcuts"
+        case .shortcutsSection: "Global Shortcuts"
+        case .enableGlobalHotkeys: "Enable global shortcuts"
+        case .enableGlobalHotkeysHint: "Trigger LAN Transfer from any app without granting Accessibility permissions."
+        case .hotkeyToggleWindow: "Show / Hide Window"
+        case .hotkeyToggleWindowHint: "Bring LAN Transfer to front or tuck it back into the menu bar."
+        case .hotkeyShareClipboard: "Quick Share Clipboard"
+        case .hotkeyShareClipboardHint: "Instantly send copied text, screenshots, or Finder files to your phone."
+        case .hotkeyRecordPrompt: "Press shortcut…"
+        case .hotkeyNotSet: "Not set"
+        case .hotkeyClear: "Clear shortcut"
+        case .hotkeyResetDefaults: "Reset Defaults"
+        case .hotkeyInvalidHint: "Include ⌘, ⌥, or ⌃ (or use F1–F12) and avoid reserved system shortcuts."
+        case .hotkeyConflictHint: "Already used by another app — click to record a different shortcut."
+        case .hotkeyNoPermissionNote: "Works anywhere on macOS via native system hotkeys — no Accessibility permission required."
+        case .clipboardNoShareableContent: "Clipboard has no text, image, or files"
+        case .clipboardImageSharedToast: "Clipboard image shared"
         }
     }
 
@@ -273,8 +354,8 @@ public enum LocalizedKey: CaseIterable, Sendable {
         case .appName: "邻传"
         case .tagline: "Mac ↔ 手机 局域网极速互传"
         case .phoneAccess: "手机扫码连接"
-        case .shareHintEmpty: "现在即可扫码，添加内容后在手机刷新查看。"
-        case .shareHintReady: "手机相机扫码或打开链接即可取用。"
+        case .shareHintEmpty: "现在即可扫码，支持手机与电脑双向收发。"
+        case .shareHintReady: "手机扫码或打开链接，即可下载或回传内容。"
         case .waitingNetwork: "未检测到局域网"
         case .waitingServer: "正在启动服务..."
         case .notConnected: "服务尚未启动"
@@ -313,7 +394,7 @@ public enum LocalizedKey: CaseIterable, Sendable {
         case .saveCopy: "另存副本…"
         case .reveal: "在 Finder 中显示"
         case .openFile: "打开"
-        case .quickPreview: "预览图片"
+        case .quickPreview: "快速预览"
         case .remove: "移除"
         case .copy: "复制"
         case .clearAll: "清空"
@@ -329,7 +410,7 @@ public enum LocalizedKey: CaseIterable, Sendable {
         case .noMatchesHint: "试试其他关键词，或清空搜索条件。"
         case .clearSearch: "清空搜索"
         case .emptyStudioTitle: "准备就绪"
-        case .emptyStudioHint: "拖入文件或在上方粘贴文本，手机即可立即获取。"
+        case .emptyStudioHint: "拖入文件、粘贴文本，或用手机扫码直接上传内容到电脑。"
         case .statusStarting: "正在启动本地服务"
         case .statusReady: "手机分享已就绪"
         case .statusFailed: "本地服务启动失败"
@@ -361,7 +442,7 @@ public enum LocalizedKey: CaseIterable, Sendable {
         case .hideToStatusBar: "隐藏到状态栏"
         case .openApp: "打开邻传"
         case .openSettings: "设置…"
-        case .shareClipboard: "立即分享剪贴板文本"
+        case .shareClipboard: "立即分享剪贴板"
         case .quit: "退出邻传"
         case .removeTextConfirm: "从共享列表中移除这条文本？"
         case .removeFileConfirm: "从共享列表中移除这个文件？本机原文件不会受影响。"
@@ -479,6 +560,66 @@ public enum LocalizedKey: CaseIterable, Sendable {
         case .clearAllKeepLockedConfirm: "清空全部未锁定的文件和文本？已锁定的条目将被保留，本机原文件不会受影响。"
         case .clearFilesKeepLockedConfirm: "清空全部未锁定的文件？已锁定的文件将被保留，本机原文件不会受影响。"
         case .clearTextsKeepLockedConfirm: "清空全部未锁定的文本？已锁定的文本将被保留。"
+        case .studioTitle: "传输流"
+        case .doubleClickToCopyHint: "双击复制全文"
+        case .menuFile: "文件"
+        case .menuEdit: "编辑"
+        case .menuView: "视图"
+        case .menuWindow: "窗口"
+        case .menuAddFiles: "添加文件…"
+        case .menuCloseToStatusBar: "关闭到状态栏"
+        case .menuMinimizeToStatusBar: "最小化到状态栏"
+        case .menuHideApp: "隐藏邻传"
+        case .menuUndo: "撤销"
+        case .menuUndoRemove: "撤销移除"
+        case .menuRedo: "重做"
+        case .menuCut: "剪切"
+        case .menuCopy: "拷贝"
+        case .menuPaste: "粘贴"
+        case .menuSelectAll: "全选"
+        case .menuToggleMonitor: "显示/隐藏设备监控"
+        case .menuKeepWindowOnTop: "窗口悬浮置顶"
+        case .menuRefreshNetwork: "刷新网络"
+        case .menuCopyShareLink: "复制分享链接"
+        case .pinWindow: "窗口悬浮置顶"
+        case .unpinWindow: "取消窗口置顶"
+        case .pinWindowHint: "拖放多批文件时让邻传浮在 Finder 等窗口之上，不被遮挡。"
+        case .dockVisibilityTitle: "图标显示方式"
+        case .dockModeMenuBarOnly: "仅菜单栏"
+        case .dockModeDockAndMenuBar: "程序坞与菜单栏"
+        case .dockVisibilityHint: "「仅菜单栏」可保持程序坞整洁，并消除呼出/隐藏窗口时的图标跳动。"
+        case .statusBarDropTooltip: "邻传 — 点击打开 · 拖入文件即可分享"
+        case .statusBarDropTip: "提示：可直接把文件或截图拖到顶部菜单栏图标松手投递，无需先打开主窗口。"
+        case .undoAction: "撤销"
+        case .removedFileToast: "已移除文件"
+        case .removedTextToast: "已移除文本"
+        case .restoredItemToast: "已恢复条目"
+        case .undoExpiredError: "该条目已超出撤销窗口，无法恢复。"
+        case .settingsTabGeneral: "通用"
+        case .settingsTabStatusBar: "状态栏"
+        case .settingsTabNetwork: "网络与存储"
+        case .openZodiacGallery: "在主窗口中自定义…"
+        case .openZodiacGalleryHint: "选择 12 生肖剪纸风格，或导入自定义 GIF / 序列帧动画。"
+        case .currentRunnerLabel: "当前跑者"
+        case .fromPhoneBadge: "手机"
+        case .receivedFromPhoneTextToast: "收到来自手机的文本"
+        case .settingsTabShortcuts: "快捷键"
+        case .shortcutsSection: "全局快捷键"
+        case .enableGlobalHotkeys: "启用全局快捷键"
+        case .enableGlobalHotkeysHint: "在任意应用中随时触发邻传，无需授予「辅助功能」权限。"
+        case .hotkeyToggleWindow: "显示 / 隐藏主窗口"
+        case .hotkeyToggleWindowHint: "快速呼出邻传窗口，再次按下收回状态栏。"
+        case .hotkeyShareClipboard: "一键分享剪贴板"
+        case .hotkeyShareClipboardHint: "自动识别并发送剪贴板中的文本、截图或 Finder 复制的文件。"
+        case .hotkeyRecordPrompt: "请按下快捷键…"
+        case .hotkeyNotSet: "未设置"
+        case .hotkeyClear: "清除快捷键"
+        case .hotkeyResetDefaults: "恢复默认"
+        case .hotkeyInvalidHint: "请组合 ⌘ / ⌥ / ⌃（或功能键 F1–F12），并避开系统保留快捷键。"
+        case .hotkeyConflictHint: "该快捷键已被其他应用占用，请点击录制其他组合。"
+        case .hotkeyNoPermissionNote: "基于 macOS 原生系统热键接口，全局生效且无需辅助功能权限。"
+        case .clipboardNoShareableContent: "剪贴板中没有可分享的文本、图片或文件"
+        case .clipboardImageSharedToast: "已分享剪贴板截图"
         }
     }
 
@@ -491,6 +632,20 @@ public enum LocalizedKey: CaseIterable, Sendable {
             return "已添加 \(count) 个文件"
         }
         return count == 1 ? "Added 1 file" : "Added \(count) files"
+    }
+
+    public static func receivedFromPhoneFileToast(name: String, language: AppLanguage) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let displayName: String
+        if trimmed.count > 36 {
+            displayName = String(trimmed.prefix(35)) + "…"
+        } else {
+            displayName = trimmed
+        }
+        if language == .zh {
+            return "收到手机文件：\(displayName)"
+        }
+        return "Received from phone: \(displayName)"
     }
 
     public static func clearedToast(files: Bool, count: Int, language: AppLanguage) -> String {

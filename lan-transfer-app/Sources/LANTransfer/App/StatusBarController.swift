@@ -17,6 +17,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private var animationTimer: Timer?
     private var currentFrameInterval: TimeInterval?
     private var cancellables = Set<AnyCancellable>()
+    private var dropView: StatusBarDropView?
+    private var isDropDragHovering = false
+    private var isSprintBoosted = false
+    private var dropFeedbackText: String?
+    private var incomingBatchCount = 0
+    private var dropFeedbackTask: Task<Void, Never>?
 
     init(
         model: AppModel,
@@ -42,18 +48,37 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     deinit {
         animationTimer?.invalidate()
+        dropFeedbackTask?.cancel()
     }
 
     // MARK: - Setup
 
     private func configureButton() {
         guard let button = statusItem.button else { return }
+        let tooltip = model.t(.statusBarDropTooltip)
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleNone
-        button.toolTip = model.t(.appName)
+        button.toolTip = tooltip
         button.target = self
         button.action = #selector(handleStatusItemClick(_:))
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+
+        let overlay = StatusBarDropView(frame: button.bounds)
+        overlay.autoresizingMask = [.width, .height]
+        overlay.toolTip = tooltip
+        overlay.onContextClick = { [weak self] in
+            self?.presentContextMenu()
+        }
+        overlay.onDragHoverChanged = { [weak self] hovering in
+            guard let self else { return }
+            self.isDropDragHovering = hovering
+            self.updateAnimationTimer()
+        }
+        overlay.onDropFiles = { [weak self] urls in
+            self?.handleDroppedFilesOnStatusBar(urls)
+        }
+        button.addSubview(overlay)
+        dropView = overlay
     }
 
     private func bindModel() {
@@ -74,7 +99,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
-                self.statusItem.button?.toolTip = self.model.t(.appName)
+                let tooltip = self.model.t(.statusBarDropTooltip)
+                self.statusItem.button?.toolTip = tooltip
+                self.dropView?.toolTip = tooltip
             }
             .store(in: &cancellables)
 
@@ -88,6 +115,22 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 }
             }
             .store(in: &cancellables)
+
+        NSWorkspace.shared.notificationCenter
+            .publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.updateAnimationTimer()
+            }
+            .store(in: &cancellables)
+
+        model.onIncomingFromPhone = { [weak self] _ in
+            self?.triggerIncomingPhoneFeedback()
+        }
+        model.onClipboardSharedFeedback = { [weak self] count in
+            guard let self, count > 0 else { return }
+            self.triggerDropSuccessFeedback(addedCount: count)
+        }
     }
 
     // MARK: - Runner Frames & Animation
@@ -113,11 +156,15 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private func updateAnimationTimer() {
-        guard frames.count > 1,
-              let targetInterval = RunnerCadence.frameInterval(
-                cpuPercent: model.monitor.snapshot.cpu.totalPercent,
-                mode: model.runnerSpeedMode
-              ) else {
+        let boostedInterval: TimeInterval? = (isDropDragHovering || isSprintBoosted) ? 0.075 : nil
+        let resolvedInterval = boostedInterval ?? RunnerCadence.frameInterval(
+            cpuPercent: model.monitor.snapshot.cpu.totalPercent,
+            mode: model.runnerSpeedMode
+        )
+
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              frames.count > 1,
+              let targetInterval = resolvedInterval else {
             stopAnimationTimer()
             if frameIndex != 0 {
                 frameIndex = 0
@@ -156,18 +203,22 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let snap = model.monitor.snapshot
 
         let text: String?
-        switch model.statusBarMetricStyle {
-        case .none:
-            text = nil
-        case .cpu:
-            text = TelemetryFormatter.wholePercent(snap.cpu.totalPercent)
-        case .memory:
-            text = TelemetryFormatter.wholePercent(snap.memory.usedPercent)
-        case .network:
-            text = TelemetryFormatter.compactMenuBarRate(
-                upload: snap.network.uploadBytesPerSecond,
-                download: snap.network.downloadBytesPerSecond
-            )
+        if let dropFeedbackText {
+            text = dropFeedbackText
+        } else {
+            switch model.statusBarMetricStyle {
+            case .none:
+                text = nil
+            case .cpu:
+                text = TelemetryFormatter.wholePercent(snap.cpu.totalPercent)
+            case .memory:
+                text = TelemetryFormatter.wholePercent(snap.memory.usedPercent)
+            case .network:
+                text = TelemetryFormatter.compactMenuBarRate(
+                    upload: snap.network.uploadBytesPerSecond,
+                    download: snap.network.downloadBytesPerSecond
+                )
+            }
         }
 
         if let text {
@@ -204,11 +255,49 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
     }
 
+    private func handleDroppedFilesOnStatusBar(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        model.addFiles(urls) { [weak self] addedCount in
+            guard let self, addedCount > 0 else { return }
+            self.triggerDropSuccessFeedback(addedCount: addedCount)
+        }
+    }
+
+    private func triggerDropSuccessFeedback(addedCount: Int) {
+        incomingBatchCount = 0
+        triggerTransientFeedback(text: "✓ +\(addedCount)")
+    }
+
+    private func triggerIncomingPhoneFeedback() {
+        incomingBatchCount += 1
+        triggerTransientFeedback(text: "↓ +\(incomingBatchCount)")
+    }
+
+    private func triggerTransientFeedback(text: String) {
+        dropFeedbackTask?.cancel()
+        isSprintBoosted = true
+        dropFeedbackText = text
+        updateStatusBarReadout()
+        updateAnimationTimer()
+
+        dropFeedbackTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_100_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.isSprintBoosted = false
+            self.dropFeedbackText = nil
+            self.incomingBatchCount = 0
+            self.updateStatusBarReadout()
+            self.updateAnimationTimer()
+        }
+    }
+
     // MARK: - Right-Click Context Menu
 
     private func presentContextMenu() {
         guard let button = statusItem.button else { return }
-        button.toolTip = model.t(.appName)
+        let tooltip = model.t(.statusBarDropTooltip)
+        button.toolTip = tooltip
+        dropView?.toolTip = tooltip
 
         let menu = NSMenu()
         menu.delegate = self
@@ -220,6 +309,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             keyEquivalent: ""
         )
         toggleItem.target = self
+        applyHotkeyDisplay(for: .toggleWindow, to: toggleItem)
         menu.addItem(toggleItem)
 
         let statusLine = NSMenuItem(
@@ -239,6 +329,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         let shareClipItem = NSMenuItem(title: model.t(.shareClipboard), action: #selector(menuShareClipboard), keyEquivalent: "")
         shareClipItem.target = self
+        applyHotkeyDisplay(for: .shareClipboard, to: shareClipItem)
         menu.addItem(shareClipItem)
 
         let previewItem = NSMenuItem(title: model.t(.preview), action: #selector(menuOpenSharePage), keyEquivalent: "")
@@ -283,6 +374,16 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         statusItem.menu = menu
         button.performClick(nil)
+    }
+
+    private func applyHotkeyDisplay(for action: GlobalHotkeyAction, to item: NSMenuItem) {
+        guard model.hotkeyConfig.isEnabled,
+              let binding = model.hotkeyConfig.binding(for: action),
+              let keyEquivalent = binding.menuKeyEquivalent else {
+            return
+        }
+        item.keyEquivalent = keyEquivalent
+        item.keyEquivalentModifierMask = binding.cocoaModifierFlags
     }
 
     private func makeRunnerItem(_ kind: RunnerKind) -> NSMenuItem {
@@ -339,5 +440,83 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     @objc private func menuQuit() {
         NSApp.terminate(nil)
+    }
+}
+
+private final class StatusBarDropView: NSView {
+    var onContextClick: (() -> Void)?
+    var onDragHoverChanged: ((Bool) -> Void)?
+    var onDropFiles: (([URL]) -> Void)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) {
+            onContextClick?()
+            return
+        }
+        super.mouseDown(with: event)
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        onContextClick?()
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard !extractFileURLs(from: sender.draggingPasteboard).isEmpty else {
+            return []
+        }
+        setButtonHighlighted(true)
+        onDragHoverChanged?(true)
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        guard !extractFileURLs(from: sender.draggingPasteboard).isEmpty else {
+            return []
+        }
+        return .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        setButtonHighlighted(false)
+        onDragHoverChanged?(false)
+    }
+
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        setButtonHighlighted(false)
+        onDragHoverChanged?(false)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        setButtonHighlighted(false)
+        onDragHoverChanged?(false)
+        let urls = extractFileURLs(from: sender.draggingPasteboard)
+        guard !urls.isEmpty else { return false }
+        onDropFiles?(urls)
+        return true
+    }
+
+    private func setButtonHighlighted(_ highlighted: Bool) {
+        (superview as? NSStatusBarButton)?.highlight(highlighted)
+    }
+
+    private func extractFileURLs(from pasteboard: NSPasteboard) -> [URL] {
+        let options: [NSPasteboard.ReadingOptionKey: Any] = [
+            .urlReadingFileURLsOnly: true
+        ]
+        return (pasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL]) ?? []
     }
 }

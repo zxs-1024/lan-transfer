@@ -41,8 +41,12 @@ struct AppChecks {
         try await checkLockProtectionAndPersistence()
         try await checkLocalStoreSaveFailureRollback()
         try checkReviewFixRegressions()
+        try await checkUndoableDeletionAndDockVisibility()
+        try await checkBidirectionalPhoneUploads()
+        try checkGlobalHotkeyConfiguration()
+        try checkSandboxBatteryFallback()
 
-        print("LAN Transfer checks passed (28/28)")
+        print("LAN Transfer checks passed (32/32)")
     }
 
     // MARK: - Baseline Checks
@@ -337,7 +341,25 @@ struct AppChecks {
               LocalizedKey.filesAddedToast(count: 3, language: .en) == "Added 3 files",
               LocalizedKey.filesAddedToast(count: 3, language: .zh) == "已添加 3 个文件",
               LocalizedKey.countLabel(count: 1, files: true, language: .en) == "1 file",
-              LocalizedKey.countLabel(count: 2, files: false, language: .zh) == "2 条文本" else {
+              LocalizedKey.countLabel(count: 2, files: false, language: .zh) == "2 条文本",
+              LocalizedKey.menuFile.localized(for: .zh) == "文件",
+              LocalizedKey.menuToggleMonitor.localized(for: .zh) == "显示/隐藏设备监控",
+              LocalizedKey.studioTitle.localized(for: .en) == "Transfer Stream",
+              LocalizedKey.studioTitle.localized(for: .zh) == "传输流",
+              LocalizedKey.pinWindow.localized(for: .zh) == "窗口悬浮置顶",
+              LocalizedKey.dockModeMenuBarOnly.localized(for: .zh) == "仅菜单栏",
+              LocalizedKey.undoAction.localized(for: .en) == "Undo",
+              LocalizedKey.undoAction.localized(for: .zh) == "撤销",
+              LocalizedKey.quickPreview.localized(for: .en) == "Quick Look",
+              LocalizedKey.quickPreview.localized(for: .zh) == "快速预览",
+              LocalizedKey.fromPhoneBadge.localized(for: .en) == "Phone",
+              LocalizedKey.fromPhoneBadge.localized(for: .zh) == "手机",
+              LocalizedKey.receivedFromPhoneTextToast.localized(for: .zh) == "收到来自手机的文本",
+              LocalizedKey.receivedFromPhoneFileToast(name: "photo.jpg", language: .zh) == "收到手机文件：photo.jpg",
+              LocalizedKey.receivedFromPhoneFileToast(name: "photo.jpg", language: .en) == "Received from phone: photo.jpg",
+              LocalizedKey.settingsTabShortcuts.localized(for: .en) == "Shortcuts",
+              LocalizedKey.settingsTabShortcuts.localized(for: .zh) == "快捷键",
+              LocalizedKey.hotkeyResetDefaults.localized(for: .zh) == "恢复默认" else {
             throw CheckError.failed("localization formatting helpers")
         }
     }
@@ -1348,6 +1370,469 @@ struct AppChecks {
         }
     }
 
+    private static func checkUndoableDeletionAndDockVisibility() async throws {
+        // 1. DockVisibilityMode defaults & parsing
+        guard DockVisibilityMode.fromStoredRawValue(nil) == .menuBarOnly,
+              DockVisibilityMode.fromStoredRawValue("unknown") == .menuBarOnly,
+              DockVisibilityMode.fromStoredRawValue("menuBarOnly") == .menuBarOnly,
+              DockVisibilityMode.fromStoredRawValue("dockAndMenuBar") == .dockAndMenuBar else {
+            throw CheckError.failed("DockVisibilityMode parsing")
+        }
+
+        let root = makeTempDir("LANTransferUndoCheck")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let paths = AppPaths(rootURL: root)
+        let store = LocalStore(paths: paths)
+
+        // 2. File undo staging & exact position + pin restore
+        let srcDir = root.appendingPathComponent("sources", isDirectory: true)
+        try FileManager.default.createDirectory(at: srcDir, withIntermediateDirectories: true)
+        let fileAURL = srcDir.appendingPathComponent("alpha.pdf")
+        let fileBURL = srcDir.appendingPathComponent("beta.txt")
+        let fileCURL = srcDir.appendingPathComponent("gamma.png")
+        try Data("PDF-BYTES-A".utf8).write(to: fileAURL)
+        try Data("TXT-BYTES-B".utf8).write(to: fileBURL)
+        try Data("PNG-BYTES-C".utf8).write(to: fileCURL)
+
+        let fileA = try await store.addFile(from: fileAURL)
+        let fileB = try await store.addFile(from: fileBURL)
+        let fileC = try await store.addFile(from: fileCURL)
+        // Pin fileA -> order should be [fileA (pinned, 0), fileC (1), fileB (2)]
+        try await store.setFilePinned(id: fileA.id, isPinned: true)
+        let beforeRemoveKeys = TransferOrdering.unifiedKeys(in: await store.currentState())
+        guard beforeRemoveKeys == [.file(fileA.id), .file(fileC.id), .file(fileB.id)] else {
+            throw CheckError.failed("undo test setup order")
+        }
+
+        // Locked item cannot be removed via undo API
+        try await store.setFileLocked(id: fileB.id, isLocked: true)
+        do {
+            _ = try await store.removeFileForUndo(id: fileB.id)
+            throw CheckError.failed("locked file should reject removeFileForUndo")
+        } catch StoreError.itemLocked {
+            // Expected
+        }
+        try await store.setFileLocked(id: fileB.id, isLocked: false)
+
+        // Remove pinned fileA for undo -> stored file moved to undo-trash, state omits fileA
+        guard let fileBackup = try await store.removeFileForUndo(id: fileA.id) else {
+            throw CheckError.failed("removeFileForUndo returned nil")
+        }
+        let storedAURL = await store.fileURL(for: fileA)
+        guard !FileManager.default.fileExists(atPath: storedAURL.path),
+              FileManager.default.fileExists(atPath: fileBackup.stagedURL.path),
+              TransferOrdering.unifiedKeys(in: await store.currentState()) == [.file(fileC.id), .file(fileB.id)] else {
+            throw CheckError.failed("removeFileForUndo staging")
+        }
+
+        // Restore fileA -> exact bytes, pinned flag, and top slot restored
+        try await store.restoreRemovedFile(fileBackup)
+        let afterRestoreState = await store.currentState()
+        let restoredA = afterRestoreState.files.first(where: { $0.id == fileA.id })
+        guard restoredA?.isPinned == true,
+              TransferOrdering.unifiedKeys(in: afterRestoreState) == beforeRemoveKeys,
+              FileManager.default.fileExists(atPath: storedAURL.path),
+              !FileManager.default.fileExists(atPath: fileBackup.stagedURL.path),
+              (try? Data(contentsOf: storedAURL)) == Data("PDF-BYTES-A".utf8) else {
+            throw CheckError.failed("restoreRemovedFile bytes/order/pin")
+        }
+
+        // Purging an undo backup deletes the staged file & subsequent restore throws undoExpired
+        guard let fileCBackup = try await store.removeFileForUndo(id: fileC.id) else {
+            throw CheckError.failed("removeFileForUndo fileC")
+        }
+        await store.purgeUndoBackup(fileCBackup)
+        guard !FileManager.default.fileExists(atPath: fileCBackup.stagedURL.path) else {
+            throw CheckError.failed("purgeUndoBackup")
+        }
+        do {
+            try await store.restoreRemovedFile(fileCBackup)
+            throw CheckError.failed("expired undo backup should throw undoExpired")
+        } catch StoreError.undoExpired {
+            // Expected
+        }
+
+        // 3. Text undo & exact slot restore
+        let t1 = try await store.addText("first note")
+        let t2 = try await store.addText("second note")
+        let t3 = try await store.addText("third note")
+        let keysBeforeTextRemove = TransferOrdering.unifiedKeys(in: await store.currentState())
+        guard let textBackup = try await store.removeTextForUndo(id: t2.id) else {
+            throw CheckError.failed("removeTextForUndo returned nil")
+        }
+        guard !(await store.currentState().texts.contains(where: { $0.id == t2.id })) else {
+            throw CheckError.failed("text still present after removeTextForUndo")
+        }
+        try await store.restoreRemovedText(textBackup)
+        let keysAfterTextRestore = TransferOrdering.unifiedKeys(in: await store.currentState())
+        guard keysAfterTextRestore == keysBeforeTextRemove,
+              await store.currentState().texts.map(\.id).contains(t1.id),
+              await store.currentState().texts.map(\.id).contains(t3.id) else {
+            throw CheckError.failed("restoreRemovedText exact slot")
+        }
+
+        // 4. Stale undo-trash & preview-cache cleanup on LocalStore.load()
+        try FileManager.default.createDirectory(at: paths.undoTrashURL, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: paths.previewCacheURL, withIntermediateDirectories: true)
+        let staleUndo = paths.undoTrashURL.appendingPathComponent("orphan.data")
+        let stalePreview = paths.previewCacheURL.appendingPathComponent("orphan.pdf")
+        try Data("stale".utf8).write(to: staleUndo)
+        try Data("stale".utf8).write(to: stalePreview)
+
+        let freshStore = LocalStore(paths: paths)
+        _ = try await freshStore.load()
+        guard !FileManager.default.fileExists(atPath: staleUndo.path),
+              !FileManager.default.fileExists(atPath: stalePreview.path) else {
+            throw CheckError.failed("load() should clean stale undo-trash and preview-cache")
+        }
+    }
+
+    private static func checkBidirectionalPhoneUploads() async throws {
+        // 1. Filename sanitization edge cases
+        let sanitizedTraversal = LocalStore.sanitizeUploadedFileName("../../etc/passwd")
+        let sanitizedWindows = LocalStore.sanitizeUploadedFileName("C:\\Users\\alice\\vacation.jpg")
+        let sanitizedHidden = LocalStore.sanitizeUploadedFileName("...hidden-file.txt")
+        let sanitizedControl = LocalStore.sanitizeUploadedFileName("bad\r\n:name\0.pdf")
+        let sanitizedEmpty = LocalStore.sanitizeUploadedFileName("   ...  ")
+        let longName = String(repeating: "a", count: 220) + ".mp4"
+        let sanitizedLong = LocalStore.sanitizeUploadedFileName(longName)
+        guard sanitizedTraversal == "passwd",
+              sanitizedWindows == "vacation.jpg",
+              sanitizedHidden == "hidden-file.txt",
+              sanitizedControl == "badname.pdf",
+              sanitizedEmpty.hasPrefix("upload-"),
+              sanitizedLong.count <= 180,
+              sanitizedLong.hasSuffix(".mp4") else {
+            throw CheckError.failed("upload filename sanitization")
+        }
+
+        // 2. Phone page exposes upload UI and tokenized endpoints
+        let pageHTML = PhonePage.html(snapshot: SharedSnapshot(state: SharedState(), hostName: "Mac"), token: "bi_tok")
+        guard pageHTML.contains("id=\"sendCard\""),
+              pageHTML.contains("id=\"sendTextInput\""),
+              pageHTML.contains("id=\"uploadFileInput\""),
+              pageHTML.contains("id=\"uploadQueue\""),
+              pageHTML.contains("/s/bi_tok/api/text"),
+              pageHTML.contains("/s/bi_tok/api/upload"),
+              pageHTML.contains("X-File-Name") else {
+            throw CheckError.failed("PhonePage bidirectional upload markup & endpoints")
+        }
+
+        // 3. Backward-compatible JSON decoding for legacy PublicState without upload fields
+        let legacyPublicJSON = """
+        {"hostName":"LegacyMac","apiStatePath":"/s/t/api/state","files":[],"texts":[]}
+        """
+        let decodedLegacy = try JSONDecoder.isoDecoder.decode(PublicState.self, from: Data(legacyPublicJSON.utf8))
+        guard decodedLegacy.hostName == "LegacyMac",
+              decodedLegacy.apiUploadFilePath.isEmpty,
+              decodedLegacy.apiUploadTextPath.isEmpty else {
+            throw CheckError.failed("legacy PublicState decode compatibility")
+        }
+
+        // 4. Live loopback server tests for bidirectional text & streaming binary uploads
+        let root = makeTempDir("LANTransferBidirectionalCheck")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let paths = AppPaths(rootURL: root)
+        try paths.prepare()
+        let store = LocalStore(paths: paths)
+
+        final class IncomingCollector: @unchecked Sendable {
+            private let lock = NSLock()
+            private var items: [IncomingTransferItem] = []
+            func append(_ item: IncomingTransferItem) {
+                lock.withLock { items.append(item) }
+            }
+            func snapshot() -> [IncomingTransferItem] {
+                lock.withLock { items }
+            }
+        }
+        let collector = IncomingCollector()
+        let token = "bidirectional_token_0123456789abcdef"
+        let maxUpload: Int64 = 256 * 1024
+        let server = LANServer(
+            store: store,
+            token: token,
+            maxUploadFileBytes: maxUpload,
+            onIncomingItem: { item in collector.append(item) }
+        )
+        let port = try await server.start(preferredPort: 0)
+        defer { server.stop() }
+
+        // 4a. Method guards & bad token
+        let getTextResp = try await sendRawHTTP(port: port, raw: "GET /s/\(token)/api/text HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\r\n")
+        let getUploadResp = try await sendRawHTTP(port: port, raw: "GET /s/\(token)/api/upload HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\r\n")
+        let badTokenPost = try await sendRawHTTP(port: port, raw: "POST /s/invalid-token/api/text HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Length: 2\r\n\r\n{}")
+        guard getTextResp.status == 405, getTextResp.header("allow") == "POST",
+              getUploadResp.status == 405, getUploadResp.header("allow") == "POST",
+              badTokenPost.status == 404 else {
+            throw CheckError.failed("POST endpoint method/token guards")
+        }
+
+        // 4b. Cross-origin Origin header rejected with 403
+        let badOriginBody = Data(#"{"text":"evil"}"#.utf8)
+        let badOriginHead = "POST /s/\(token)/api/text HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nOrigin: https://evil.example\r\nContent-Type: application/json\r\nContent-Length: \(badOriginBody.count)\r\n\r\n"
+        let badOriginResp = try await sendRawHTTPData(port: port, rawData: Data(badOriginHead.utf8) + badOriginBody)
+        guard badOriginResp.status == 403 else {
+            throw CheckError.failed("cross-origin POST should return 403 (got \(badOriginResp.status))")
+        }
+
+        // 4c. POST /api/text validation errors (missing length, empty text, too long)
+        let noLenResp = try await sendRawHTTP(port: port, raw: "POST /s/\(token)/api/text HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\r\n")
+        let emptyTextBody = Data(#"{"text":"   \n\t "}"#.utf8)
+        let emptyTextResp = try await sendRawHTTPData(
+            port: port,
+            rawData: Data("POST /s/\(token)/api/text HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Type: application/json\r\nContent-Length: \(emptyTextBody.count)\r\n\r\n".utf8) + emptyTextBody
+        )
+        let oversizedText = String(repeating: "x", count: LocalStore.maximumTextLength + 1)
+        let oversizedTextBody = try JSONSerialization.data(withJSONObject: ["text": oversizedText])
+        let oversizedTextResp = try await sendRawHTTPData(
+            port: port,
+            rawData: Data("POST /s/\(token)/api/text HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Type: application/json\r\nContent-Length: \(oversizedTextBody.count)\r\n\r\n".utf8) + oversizedTextBody
+        )
+        guard noLenResp.status == 411,
+              emptyTextResp.status == 400,
+              oversizedTextResp.status == 413 else {
+            throw CheckError.failed("POST /api/text validation (411=\(noLenResp.status), 400=\(emptyTextResp.status), 413=\(oversizedTextResp.status))")
+        }
+
+        // 4d. Valid JSON text upload with matching Origin
+        struct TextUploadEnvelope: Decodable {
+            let item: PublicText
+            let state: PublicState
+        }
+        let validTextBody = Data(#"{"text":"来自手机的测试文本 https://example.com"}"#.utf8)
+        let validTextHead = "POST /s/\(token)/api/text HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nOrigin: http://127.0.0.1:\(port)\r\nContent-Type: application/json\r\nContent-Length: \(validTextBody.count)\r\n\r\n"
+        let validTextResp = try await sendRawHTTPData(port: port, rawData: Data(validTextHead.utf8) + validTextBody)
+        let decodedTextEnv = try JSONDecoder.isoDecoder.decode(TextUploadEnvelope.self, from: validTextResp.body)
+        guard validTextResp.status == 201,
+              decodedTextEnv.item.text == "来自手机的测试文本 https://example.com",
+              decodedTextEnv.item.source == .phone,
+              decodedTextEnv.state.texts.contains(where: { $0.id == decodedTextEnv.item.id }) else {
+            throw CheckError.failed("POST /api/text valid JSON (status=\(validTextResp.status))")
+        }
+
+        // 4e. Valid text/plain upload
+        let plainBody = Data("plain phone note".utf8)
+        let plainResp = try await sendRawHTTPData(
+            port: port,
+            rawData: Data("POST /s/\(token)/api/text HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: \(plainBody.count)\r\n\r\n".utf8) + plainBody
+        )
+        guard plainResp.status == 201 else {
+            throw CheckError.failed("POST /api/text text/plain (status=\(plainResp.status))")
+        }
+
+        // 4f. Streaming multi-chunk binary file upload (180 KB > 64 KB chunk, non-UTF-8 bytes, split TCP send, traversal filename)
+        struct FileUploadEnvelope: Decodable {
+            let item: PublicFile
+            let state: PublicState
+        }
+        var binaryPayload = Data(count: 180 * 1024)
+        for i in 0..<binaryPayload.count {
+            binaryPayload[i] = UInt8((i * 31 + 0x89) & 0xFF)
+        }
+        let encodedName = "../../测试照片.png".addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "photo.png"
+        let uploadHead = "POST /s/\(token)/api/upload HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nOrigin: http://127.0.0.1:\(port)\r\nX-File-Name: \(encodedName)\r\nContent-Type: image/png\r\nContent-Length: \(binaryPayload.count)\r\n\r\n"
+        let fullUploadRequest = Data(uploadHead.utf8) + binaryPayload
+        // Split right inside the binary body to exercise both initialBody write + multi-chunk streaming
+        let uploadResp = try await sendRawHTTPData(port: port, rawData: fullUploadRequest, splitAfterBytes: uploadHead.utf8.count + 1024)
+        let decodedFileEnv = try JSONDecoder.isoDecoder.decode(FileUploadEnvelope.self, from: uploadResp.body)
+        guard uploadResp.status == 201,
+              decodedFileEnv.item.name == "测试照片.png",
+              decodedFileEnv.item.size == Int64(binaryPayload.count),
+              decodedFileEnv.item.mimeType == "image/png",
+              decodedFileEnv.item.source == .phone,
+              decodedFileEnv.state.files.contains(where: { $0.id == decodedFileEnv.item.id }) else {
+            throw CheckError.failed("POST /api/upload streaming binary (status=\(uploadResp.status))")
+        }
+
+        // Immediately download the uploaded file back and verify bit-for-bit equality
+        let roundTripResp = try await sendRawHTTP(
+            port: port,
+            raw: "GET \(decodedFileEnv.item.downloadPath) HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\r\n"
+        )
+        guard roundTripResp.status == 200,
+              roundTripResp.body == binaryPayload else {
+            throw CheckError.failed("uploaded file round-trip download mismatch")
+        }
+
+        // 4g. Oversized file upload rejected immediately with 413
+        let tooLargeHead = "POST /s/\(token)/api/upload HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nX-File-Name: huge.bin\r\nContent-Length: \(maxUpload + 1024)\r\n\r\n"
+        let tooLargeResp = try await sendRawHTTP(port: port, raw: tooLargeHead)
+        guard tooLargeResp.status == 413,
+              tooLargeResp.bodyString.contains("file_too_large") else {
+            throw CheckError.failed("oversized file upload should return 413 (got \(tooLargeResp.status))")
+        }
+
+        // 4h. 0-byte upload via query ?name=
+        let zeroUploadResp = try await sendRawHTTP(
+            port: port,
+            raw: "POST /s/\(token)/api/upload?name=empty-note.txt HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Length: 0\r\n\r\n"
+        )
+        guard zeroUploadResp.status == 201 else {
+            throw CheckError.failed("0-byte file upload (status=\(zeroUploadResp.status))")
+        }
+
+        // 4i. Verify onIncomingItem callbacks fired and no leftover .part temp files remain
+        let incomingEvents = collector.snapshot()
+        guard incomingEvents.count == 4 else {
+            throw CheckError.failed("expected 4 incoming callbacks, got \(incomingEvents.count)")
+        }
+        let remainingTempFiles = (try? FileManager.default.contentsOfDirectory(atPath: paths.incomingTempURL.path)) ?? []
+        guard remainingTempFiles.isEmpty else {
+            throw CheckError.failed("leftover incoming temp files: \(remainingTempFiles)")
+        }
+
+        // 5. Stale incoming-tmp cleanup on LocalStore.load()
+        try FileManager.default.createDirectory(at: paths.incomingTempURL, withIntermediateDirectories: true)
+        let orphanPart = paths.incomingTempURL.appendingPathComponent("orphan.part")
+        try Data("partial".utf8).write(to: orphanPart)
+        let reloadedStore = LocalStore(paths: paths)
+        let reloadedState = try await reloadedStore.load()
+        guard !FileManager.default.fileExists(atPath: orphanPart.path),
+              reloadedState.files.count == 2,
+              reloadedState.files.allSatisfy({ $0.source == .phone }),
+              reloadedState.texts.count == 2,
+              reloadedState.texts.allSatisfy({ $0.source == .phone }) else {
+            throw CheckError.failed("reloaded store persistence & incoming-tmp cleanup")
+        }
+    }
+
+    private static func checkGlobalHotkeyConfiguration() throws {
+        // 1. Default bindings & formatting
+        let defaults = GlobalHotkeyConfiguration.default
+        guard defaults.isEnabled,
+              defaults.toggleWindow == .defaultToggleWindow,
+              defaults.shareClipboard == .defaultShareClipboard,
+              defaults.toggleWindow?.displayString == "⌥⇧L",
+              defaults.shareClipboard?.displayString == "⌥⇧V",
+              defaults.toggleWindow?.menuKeyEquivalent == "l",
+              defaults.shareClipboard?.menuKeyEquivalent == "v",
+              defaults.toggleWindow?.isValid == true,
+              defaults.shareClipboard?.isValid == true else {
+            throw CheckError.failed("GlobalHotkeyConfiguration defaults & formatting")
+        }
+
+        // 2. Validation rules: require Cmd/Opt/Ctrl (or F1-F12), reject reserved system shortcuts
+        let bareLetter = GlobalHotkeyBinding(keyCode: 0, modifiers: 0) // A
+        let shiftOnlyLetter = GlobalHotkeyBinding(keyCode: 0, modifiers: GlobalHotkeyBinding.modifierShift) // ⇧A
+        let cmdQ = GlobalHotkeyBinding(keyCode: 12, modifiers: GlobalHotkeyBinding.modifierCommand) // ⌘Q
+        let cmdSpace = GlobalHotkeyBinding(keyCode: 49, modifiers: GlobalHotkeyBinding.modifierCommand) // ⌘Space
+        let unknownKey = GlobalHotkeyBinding(keyCode: 999, modifiers: GlobalHotkeyBinding.modifierCommand)
+        let f6Key = GlobalHotkeyBinding(keyCode: 97, modifiers: 0) // F6
+        let ctrlCmdK = GlobalHotkeyBinding(
+            keyCode: 40,
+            modifiers: GlobalHotkeyBinding.modifierControl | GlobalHotkeyBinding.modifierCommand
+        )
+        guard !bareLetter.isValid,
+              !shiftOnlyLetter.isValid,
+              !cmdQ.isValid,
+              !cmdSpace.isValid,
+              !unknownKey.isValid,
+              f6Key.isValid,
+              f6Key.displayString == "F6",
+              ctrlCmdK.isValid,
+              ctrlCmdK.displayString == "⌃⌘K" else {
+            throw CheckError.failed("GlobalHotkeyBinding validation rules")
+        }
+
+        // 3. Duplicate binding auto-deduplication & invalid binding ignored
+        let deduplicated = defaults.setting(.defaultShareClipboard, for: .toggleWindow)
+        guard deduplicated.toggleWindow == .defaultShareClipboard,
+              deduplicated.shareClipboard == nil else {
+            throw CheckError.failed("duplicate hotkey binding should clear conflicting action")
+        }
+        let unchangedOnInvalid = defaults.setting(cmdQ, for: .toggleWindow)
+        guard unchangedOnInvalid == defaults else {
+            throw CheckError.failed("setting invalid binding should be a no-op")
+        }
+
+        // 4. Persistence round-trip + corrupted/duplicate payload sanitization
+        let custom = GlobalHotkeyConfiguration(
+            isEnabled: false,
+            toggleWindow: ctrlCmdK,
+            shareClipboard: f6Key
+        )
+        let encoded = custom.encodedData()
+        let decoded = GlobalHotkeyConfiguration.decode(from: encoded)
+        guard decoded == custom,
+              GlobalHotkeyConfiguration.decode(from: nil) == .default,
+              GlobalHotkeyConfiguration.decode(from: Data("not-json".utf8)) == .default else {
+            throw CheckError.failed("GlobalHotkeyConfiguration encode/decode round-trip")
+        }
+
+        let corruptedDuplicate = GlobalHotkeyConfiguration(
+            isEnabled: true,
+            toggleWindow: ctrlCmdK,
+            shareClipboard: ctrlCmdK
+        )
+        let sanitizedDup = GlobalHotkeyConfiguration.decode(from: corruptedDuplicate.encodedData())
+        guard sanitizedDup.toggleWindow == ctrlCmdK,
+              sanitizedDup.shareClipboard == nil else {
+            throw CheckError.failed("GlobalHotkeyConfiguration decode should deduplicate collisions")
+        }
+    }
+
+    private static func checkSandboxBatteryFallback() throws {
+        // Charging internal battery (sandbox IOPS-only path, no AppleSmartBattery details)
+        let chargingDesc: [String: Any] = [
+            "Type": "InternalBattery",
+            "Is Present": true,
+            "Current Capacity": NSNumber(value: 64),
+            "Max Capacity": NSNumber(value: 100),
+            "Is Charging": true,
+            "Power Source State": "AC Power"
+        ]
+        guard let charging = BatteryMetrics.fromPowerSourceDescription(chargingDesc),
+              abs(charging.chargePercent - 64.0) < 0.01,
+              charging.powerSource == .charging,
+              charging.cycleCount == nil,
+              charging.temperatureCelsius == nil,
+              charging.maxCapacityPercent == nil else {
+            throw CheckError.failed("IOPS charging battery parsing")
+        }
+
+        // Discharging battery
+        let dischargingDesc: [String: Any] = [
+            "Type": "InternalBattery",
+            "Is Present": true,
+            "Current Capacity": 42,
+            "Max Capacity": 100,
+            "Is Charging": false,
+            "Power Source State": "Battery Power"
+        ]
+        guard let discharging = BatteryMetrics.fromPowerSourceDescription(dischargingDesc),
+              abs(discharging.chargePercent - 42.0) < 0.01,
+              discharging.powerSource == .battery else {
+            throw CheckError.failed("IOPS discharging battery parsing")
+        }
+
+        // Full on AC adapter
+        let acFullDesc: [String: Any] = [
+            "Type": "InternalBattery",
+            "Is Present": true,
+            "Current Capacity": 100,
+            "Max Capacity": 100,
+            "Is Charging": false,
+            "Is Charged": true,
+            "Power Source State": "AC Power"
+        ]
+        guard let acFull = BatteryMetrics.fromPowerSourceDescription(acFullDesc),
+              abs(acFull.chargePercent - 100.0) < 0.01,
+              acFull.powerSource == .acPower else {
+            throw CheckError.failed("IOPS full AC battery parsing")
+        }
+
+        // Non-battery / absent / invalid capacity gracefully return nil
+        let upsDesc: [String: Any] = ["Type": "UPS", "Current Capacity": 80, "Max Capacity": 100]
+        let absentDesc: [String: Any] = ["Type": "InternalBattery", "Is Present": false, "Current Capacity": 50, "Max Capacity": 100]
+        let zeroMaxDesc: [String: Any] = ["Type": "InternalBattery", "Is Present": true, "Current Capacity": 0, "Max Capacity": 0]
+        guard BatteryMetrics.fromPowerSourceDescription(upsDesc) == nil,
+              BatteryMetrics.fromPowerSourceDescription(absentDesc) == nil,
+              BatteryMetrics.fromPowerSourceDescription(zeroMaxDesc) == nil else {
+            throw CheckError.failed("IOPS non-battery / invalid capacity filtering")
+        }
+    }
+
     // MARK: - Helpers
 
     private static func makeTempDir(_ prefix: String) -> URL {
@@ -1371,11 +1856,24 @@ struct AppChecks {
     }
 
     private static func sendRawHTTP(port: UInt16, raw: String) async throws -> RawHTTPResponse {
+        try await sendRawHTTPData(port: port, rawData: Data(raw.utf8))
+    }
+
+    private static func sendRawHTTPData(
+        port: UInt16,
+        rawData: Data,
+        splitAfterBytes: Int? = nil
+    ) async throws -> RawHTTPResponse {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             throw CheckError.failed("invalid port")
         }
         return try await withCheckedThrowingContinuation { continuation in
-            let session = RawHTTPClientSession(port: nwPort, rawRequest: raw, continuation: continuation)
+            let session = RawHTTPClientSession(
+                port: nwPort,
+                rawRequest: rawData,
+                splitAfterBytes: splitAfterBytes,
+                continuation: continuation
+            )
             session.start()
         }
     }
@@ -1385,12 +1883,19 @@ struct AppChecks {
         private let connection: NWConnection
         private let queue = DispatchQueue(label: "com.lantransfer.testclient")
         private let rawRequest: Data
+        private let splitAfterBytes: Int?
         private var accumulated = Data()
         private var continuation: CheckedContinuation<RawHTTPResponse, Error>?
 
-        init(port: NWEndpoint.Port, rawRequest: String, continuation: CheckedContinuation<RawHTTPResponse, Error>) {
+        init(
+            port: NWEndpoint.Port,
+            rawRequest: Data,
+            splitAfterBytes: Int?,
+            continuation: CheckedContinuation<RawHTTPResponse, Error>
+        ) {
             self.connection = NWConnection(host: .ipv4(.loopback), port: port, using: .tcp)
-            self.rawRequest = Data(rawRequest.utf8)
+            self.rawRequest = rawRequest
+            self.splitAfterBytes = splitAfterBytes
             self.continuation = continuation
         }
 
@@ -1398,13 +1903,33 @@ struct AppChecks {
             connection.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
-                    self.connection.send(content: self.rawRequest, completion: .contentProcessed { error in
-                        if let error {
-                            self.complete(.failure(error))
-                        } else {
-                            self.receiveLoop()
-                        }
-                    })
+                    if let split = self.splitAfterBytes, split > 0, split < self.rawRequest.count {
+                        let firstPart = Data(self.rawRequest.prefix(split))
+                        let secondPart = Data(self.rawRequest.dropFirst(split))
+                        self.connection.send(content: firstPart, completion: .contentProcessed { error in
+                            if let error {
+                                self.complete(.failure(error))
+                                return
+                            }
+                            self.queue.asyncAfter(deadline: .now() + 0.03) {
+                                self.connection.send(content: secondPart, completion: .contentProcessed { secondError in
+                                    if let secondError {
+                                        self.complete(.failure(secondError))
+                                    } else {
+                                        self.receiveLoop()
+                                    }
+                                })
+                            }
+                        })
+                    } else {
+                        self.connection.send(content: self.rawRequest, completion: .contentProcessed { error in
+                            if let error {
+                                self.complete(.failure(error))
+                            } else {
+                                self.receiveLoop()
+                            }
+                        })
+                    }
                 case .failed(let error):
                     self.complete(.failure(error))
                 case .cancelled:

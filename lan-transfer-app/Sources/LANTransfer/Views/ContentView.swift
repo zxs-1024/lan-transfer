@@ -4,12 +4,10 @@ import UniformTypeIdentifiers
 import LANTransferCore
 
 struct ContentView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var model: AppModel
-    @State private var pendingRemoveText: SharedText?
-    @State private var pendingRemoveFile: SharedFile?
     @State private var showClearConfirm = false
     @State private var showQRZoom = false
-    @State private var previewImageFile: SharedFile?
     @State private var isDropTargeted = false
 
     private var clearConfirmMessage: String {
@@ -31,27 +29,24 @@ struct ContentView: View {
                     .frame(width: 260)
 
                 Rectangle()
-                    .fill(BrandTheme.border)
+                    .fill(BrandTheme.separator)
                     .frame(width: 1)
 
                 TransferStudioView(
                     thumbnails: model.thumbnails,
                     monitor: model.monitor,
-                    pendingRemoveText: $pendingRemoveText,
-                    pendingRemoveFile: $pendingRemoveFile,
-                    showClearConfirm: $showClearConfirm,
-                    previewImageFile: $previewImageFile
+                    showClearConfirm: $showClearConfirm
                 )
                 .frame(minWidth: 360, maxWidth: .infinity)
 
                 if model.isMonitorPanelOpen {
                     Rectangle()
-                        .fill(BrandTheme.border)
+                        .fill(BrandTheme.separator)
                         .frame(width: 1)
 
                     MonitorWorkbenchView(monitor: model.monitor)
                         .frame(width: 296)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
                 }
             }
 
@@ -61,27 +56,25 @@ struct ContentView: View {
             }
 
             if let toast = model.toast {
-                InlineToastView(message: toast)
-                    .padding(.bottom, 18)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                InlineToastView(
+                    toast: toast,
+                    onAction: toast.isUndo ? { model.undoLastDeletion() } : nil
+                )
+                .padding(.bottom, 18)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(BrandTheme.canvas)
         .tint(BrandTheme.accent)
-        .animation(.easeOut(duration: 0.16), value: model.toast)
-        .animation(.easeOut(duration: 0.14), value: isDropTargeted)
-        .animation(.easeOut(duration: 0.18), value: model.isMonitorPanelOpen)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: model.toast)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isDropTargeted)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: model.isMonitorPanelOpen)
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             loadDroppedFiles(providers)
             return true
         }
         .sheet(isPresented: $showQRZoom) {
             QRZoomSheet()
-                .environmentObject(model)
-        }
-        .sheet(item: $previewImageFile) { file in
-            ImagePreviewSheet(file: file)
                 .environmentObject(model)
         }
         .alert(
@@ -94,34 +87,6 @@ struct ContentView: View {
             Button("OK") { model.dismissAlert() }
         } message: {
             Text(model.alertMessage ?? "")
-        }
-        .confirmationDialog(
-            model.t(.removeTextConfirm),
-            isPresented: Binding(
-                get: { pendingRemoveText != nil },
-                set: { if !$0 { pendingRemoveText = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button(model.t(.removeAction), role: .destructive) {
-                if let pendingRemoveText { model.removeText(pendingRemoveText) }
-                pendingRemoveText = nil
-            }
-            Button(model.t(.cancel), role: .cancel) { pendingRemoveText = nil }
-        }
-        .confirmationDialog(
-            model.t(.removeFileConfirm),
-            isPresented: Binding(
-                get: { pendingRemoveFile != nil },
-                set: { if !$0 { pendingRemoveFile = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button(model.t(.removeAction), role: .destructive) {
-                if let pendingRemoveFile { model.removeFile(pendingRemoveFile) }
-                pendingRemoveFile = nil
-            }
-            Button(model.t(.cancel), role: .cancel) { pendingRemoveFile = nil }
         }
         .confirmationDialog(
             clearConfirmMessage,

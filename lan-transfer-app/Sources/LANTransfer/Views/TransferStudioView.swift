@@ -5,13 +5,11 @@ import LANTransferCore
 
 struct TransferStudioView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var model: AppModel
     @ObservedObject var thumbnails: ThumbnailCache
     @ObservedObject var monitor: SystemMonitorService
-    @Binding var pendingRemoveText: SharedText?
-    @Binding var pendingRemoveFile: SharedFile?
     @Binding var showClearConfirm: Bool
-    @Binding var previewImageFile: SharedFile?
     @FocusState private var isSearchFocused: Bool
     @State private var expandedTextIDs: Set<UUID> = []
     @State private var draggingKey: TransferItemKey?
@@ -56,16 +54,14 @@ struct TransferStudioView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if !model.isMonitorPanelOpen {
-                collapsedWorkbenchBar
-            }
+        VStack(alignment: .leading, spacing: 12) {
+            studioHeader
             quickComposerCard
             toolbarRow
             streamSection
         }
         .padding(.horizontal, 20)
-        .padding(.top, model.isMonitorPanelOpen ? 20 : 14)
+        .padding(.top, 11)
         .padding(.bottom, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(BrandTheme.canvas)
@@ -93,42 +89,51 @@ struct TransferStudioView: View {
         }
     }
 
-    // MARK: - Collapsed Workbench Re-open Bar
+    // MARK: - Unified Fixed-Height Studio Header
 
-    private var collapsedWorkbenchBar: some View {
+    private var studioHeader: some View {
         HStack(spacing: 8) {
-            Spacer(minLength: 4)
+            Text(model.t(.studioTitle))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(BrandTheme.textPrimary)
 
-            Button {
-                withAnimation(.easeOut(duration: 0.18)) {
-                    model.isMonitorPanelOpen = true
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "sidebar.right")
-                        .font(.caption.weight(.semibold))
-                    Text(model.t(.showMonitorButton))
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                    if model.computedBackgroundSamplingMode() != .idle {
-                        Text("·")
-                            .font(.caption2.weight(.semibold))
-                            .opacity(0.6)
-                        Text("CPU \(TelemetryFormatter.wholePercent(monitor.snapshot.cpu.totalPercent))")
-                            .font(.caption2.weight(.semibold).monospacedDigit())
-                            .lineLimit(1)
+            if model.totalItemCount > 0 {
+                CountBadge(text: "\(model.totalItemCount)")
+            }
+
+            Spacer(minLength: 8)
+
+            NativeIconButton(
+                systemImage: model.isWindowPinned ? "pin.fill" : "pin",
+                help: model.t(model.isWindowPinned ? .unpinWindow : .pinWindow),
+                size: 26,
+                iconFont: .caption.weight(.semibold),
+                cornerRadius: 13,
+                isActive: model.isWindowPinned,
+                activeForeground: BrandTheme.accentOnSoft,
+                activeBackground: BrandTheme.accentSoft
+            ) {
+                model.isWindowPinned.toggle()
+            }
+
+            MonitorPanelToggleButton(
+                isOpen: model.isMonitorPanelOpen,
+                label: model.t(.tabMonitor),
+                cpuReadout: model.computedBackgroundSamplingMode() != .idle
+                    ? TelemetryFormatter.wholePercent(monitor.snapshot.cpu.totalPercent)
+                    : nil,
+                helpText: model.t(model.isMonitorPanelOpen ? .hideWorkbench : .showWorkbench)
+            ) {
+                if reduceMotion {
+                    model.isMonitorPanelOpen.toggle()
+                } else {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        model.isMonitorPanelOpen.toggle()
                     }
                 }
-                .foregroundStyle(BrandTheme.accentOnSoft)
-                .padding(.horizontal, 11)
-                .frame(height: 28)
-                .background(BrandTheme.accentSoft, in: Capsule())
-                .overlay(Capsule().stroke(BrandTheme.accent.opacity(0.35), lineWidth: 1))
-                .fixedSize(horizontal: true, vertical: false)
             }
-            .buttonStyle(.plain)
-            .help(model.t(.showWorkbench))
         }
+        .frame(height: 28)
     }
 
     // MARK: - Top Quick Composer
@@ -144,10 +149,10 @@ struct TransferStudioView: View {
                     onSubmitShortcut: model.addText
                 )
                 .frame(minHeight: 58, maxHeight: 88)
-                .background(BrandTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(BrandTheme.controlFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(draftCount > maxChars ? BrandTheme.danger : BrandTheme.border, lineWidth: 1)
+                        .stroke(draftCount > maxChars ? BrandTheme.danger : BrandTheme.borderSubtle, lineWidth: 1)
                 )
 
                 HStack(spacing: 8) {
@@ -206,33 +211,39 @@ struct TransferStudioView: View {
             }
             .padding(3)
             .frame(height: 30)
-            .background(BrandTheme.surfaceElevated, in: Capsule())
-            .overlay(Capsule().stroke(BrandTheme.border, lineWidth: 1))
+            .background(BrandTheme.controlFill, in: Capsule())
             .fixedSize(horizontal: true, vertical: false)
 
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .font(.caption)
-                    .foregroundStyle(BrandTheme.textTertiary)
+                    .foregroundStyle(isSearchFocused ? BrandTheme.accent : BrandTheme.textTertiary)
                 TextField(model.t(.searchPlaceholder), text: $model.searchQuery)
                     .textFieldStyle(.plain)
                     .font(.callout)
                     .focused($isSearchFocused)
                 if !model.searchQuery.isEmpty {
-                    Button {
+                    NativeIconButton(
+                        systemImage: "xmark.circle.fill",
+                        help: model.t(.clearSearch),
+                        size: 20,
+                        iconFont: .caption,
+                        cornerRadius: 10
+                    ) {
                         model.searchQuery = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.caption)
-                            .foregroundStyle(BrandTheme.textTertiary)
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 10)
             .frame(height: 30)
             .background(BrandTheme.surface, in: Capsule())
-            .overlay(Capsule().stroke(BrandTheme.border, lineWidth: 1))
+            .overlay(
+                Capsule().stroke(
+                    isSearchFocused ? BrandTheme.accent.opacity(0.65) : BrandTheme.borderSubtle,
+                    lineWidth: isSearchFocused ? 1.25 : 1
+                )
+            )
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isSearchFocused)
 
             if canClearCurrentFilter {
                 let hasUnlockedToClear = model.unlockedItemCount(for: model.streamFilter) > 0
@@ -241,36 +252,29 @@ struct TransferStudioView: View {
                 } label: {
                     Text(model.t(.clearAll))
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(BrandTheme.danger)
-                        .padding(.horizontal, 10)
-                        .frame(height: 30)
-                        .background(BrandTheme.dangerSoft, in: Capsule())
-                        .overlay(Capsule().stroke(BrandTheme.dangerBorder, lineWidth: 1))
-                        .fixedSize(horizontal: true, vertical: false)
+                        .lineLimit(1)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(StudioButtonStyle(role: .danger, height: 30, cornerRadius: 15, horizontalPadding: 11))
+                .fixedSize(horizontal: true, vertical: false)
                 .disabled(!hasUnlockedToClear)
-                .opacity(hasUnlockedToClear ? 1.0 : 0.42)
                 .help(hasUnlockedToClear ? model.t(.clearAll) : model.t(.allItemsLockedHint))
             }
         }
     }
 
     private func filterPill(_ filter: StreamFilter, title: String) -> some View {
-        let active = model.streamFilter == filter
-        return Button {
-            withAnimation(.easeOut(duration: 0.15)) {
+        FilterPillButton(
+            title: title,
+            isActive: model.streamFilter == filter
+        ) {
+            if reduceMotion {
                 model.streamFilter = filter
+            } else {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    model.streamFilter = filter
+                }
             }
-        } label: {
-            Text(title)
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(active ? BrandTheme.onAccent : BrandTheme.textSecondary)
-                .padding(.horizontal, 10)
-                .frame(height: 24)
-                .background(active ? BrandTheme.accent : .clear, in: Capsule())
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Unified Transfer Stream
@@ -334,7 +338,7 @@ struct TransferStudioView: View {
 
     private var pinnedSectionDivider: some View {
         Rectangle()
-            .fill(BrandTheme.border)
+            .fill(BrandTheme.separator)
             .frame(height: 1)
             .padding(.vertical, 4)
             .padding(.horizontal, 2)
@@ -343,12 +347,90 @@ struct TransferStudioView: View {
     @ViewBuilder
     private func streamCardRow(for item: TransferItem) -> some View {
         let isDragging = draggingKey == item.key
+        let isSelected = model.selectedItemKey == item.key
         Group {
             switch item {
             case .file(let file):
-                fileStreamCard(file, isDragging: isDragging)
+                FileStreamCardView(
+                    file: file,
+                    thumb: file.isSafePreviewableImage
+                        ? thumbnails.thumbnail(for: file.id, fileURL: model.storedFileURL(for: file))
+                        : nil,
+                    isSelected: isSelected,
+                    isDragging: isDragging,
+                    isDragReorderEnabled: isDragReorderEnabled,
+                    onSelect: { model.selectedItemKey = .file(file.id) },
+                    onBeginDrag: { beginDrag(for: item) },
+                    onPreview: { model.quickLook(file) },
+                    onOpen: { model.openFile(file) },
+                    onReveal: { model.reveal(file) },
+                    onSaveCopy: { model.saveCopy(file) },
+                    onTogglePin: {
+                        if reduceMotion {
+                            model.togglePin(item)
+                        } else {
+                            withAnimation(.easeOut(duration: 0.18)) {
+                                model.togglePin(item)
+                            }
+                        }
+                    },
+                    onToggleLock: {
+                        if reduceMotion {
+                            model.toggleLock(item)
+                        } else {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                model.toggleLock(item)
+                            }
+                        }
+                    },
+                    onRemove: { model.removeFile(file) },
+                    dragPreview: { dragPreviewPill(for: item) }
+                )
             case .text(let text):
-                textStreamCard(text, isDragging: isDragging)
+                TextStreamCardView(
+                    item: text,
+                    isExpanded: expandedTextIDs.contains(text.id),
+                    isCopied: model.copiedToken == text.id.uuidString,
+                    isDragging: isDragging,
+                    isDragReorderEnabled: isDragReorderEnabled,
+                    onBeginDrag: { beginDrag(for: item) },
+                    onCopy: { model.copyText(text.text, itemID: text.id) },
+                    onOpenURL: { model.openExternalURL($0) },
+                    onToggleExpanded: {
+                        let toggle = {
+                            if expandedTextIDs.contains(text.id) {
+                                expandedTextIDs.remove(text.id)
+                            } else {
+                                expandedTextIDs.insert(text.id)
+                            }
+                        }
+                        if reduceMotion {
+                            toggle()
+                        } else {
+                            withAnimation(.easeOut(duration: 0.15), toggle)
+                        }
+                    },
+                    onTogglePin: {
+                        if reduceMotion {
+                            model.togglePin(item)
+                        } else {
+                            withAnimation(.easeOut(duration: 0.18)) {
+                                model.togglePin(item)
+                            }
+                        }
+                    },
+                    onToggleLock: {
+                        if reduceMotion {
+                            model.toggleLock(item)
+                        } else {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                model.toggleLock(item)
+                            }
+                        }
+                    },
+                    onRemove: { model.removeText(text) },
+                    dragPreview: { dragPreviewPill(for: item) }
+                )
             }
         }
         .opacity(isDragging ? 0.48 : 1.0)
@@ -449,305 +531,6 @@ struct TransferStudioView: View {
         )
     }
 
-    private func fileStreamCard(_ file: SharedFile, isDragging: Bool) -> some View {
-        let item = TransferItem.file(file)
-        let category = file.category
-        let fileURL = model.storedFileURL(for: file)
-        let thumb: NSImage? = file.isSafePreviewableImage
-            ? thumbnails.thumbnail(for: file.id, fileURL: fileURL)
-            : nil
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-
-        return HStack(spacing: 10) {
-            dragHandle(for: item)
-
-            Button {
-                if file.isSafePreviewableImage {
-                    previewImageFile = file
-                } else {
-                    model.openFile(file)
-                }
-            } label: {
-                if let thumb {
-                    Image(nsImage: thumb)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 48, height: 48)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(BrandTheme.border, lineWidth: 1)
-                        )
-                } else {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(BrandTheme.categoryWell(category))
-                        Image(systemName: category.sfSymbol)
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(BrandTheme.categoryForeground(category))
-                    }
-                    .frame(width: 48, height: 48)
-                }
-            }
-            .buttonStyle(.plain)
-            .help(file.isSafePreviewableImage ? model.t(.quickPreview) : model.t(.openFile))
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(file.name)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(BrandTheme.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(file.name)
-
-                HStack(spacing: 6) {
-                    if file.isPinned {
-                        pinnedBadgePill
-                    }
-                    if file.isLocked {
-                        lockedBadgePill
-                    }
-                    Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(BrandTheme.textSecondary)
-                    Text("·")
-                        .font(.caption2)
-                        .foregroundStyle(BrandTheme.textTertiary)
-                    Text(file.createdAt, format: .dateTime.month(.abbreviated).day().hour().minute())
-                        .font(.caption2)
-                        .foregroundStyle(BrandTheme.textTertiary)
-                }
-            }
-
-            Spacer(minLength: 6)
-
-            HStack(spacing: 4) {
-                pinActionButton(for: item)
-                lockActionButton(for: item)
-                if file.isSafePreviewableImage {
-                    rowActionButton(systemImage: "eye", help: model.t(.quickPreview)) {
-                        previewImageFile = file
-                    }
-                }
-                rowActionButton(systemImage: "folder", help: model.t(.reveal)) {
-                    model.reveal(file)
-                }
-                rowActionButton(systemImage: "square.and.arrow.down", help: model.t(.saveCopy)) {
-                    model.saveCopy(file)
-                }
-                rowActionButton(
-                    systemImage: "trash",
-                    help: file.isLocked ? model.t(.lockedCannotRemove) : model.t(.remove),
-                    destructive: true,
-                    disabled: file.isLocked
-                ) {
-                    pendingRemoveFile = file
-                }
-            }
-        }
-        .padding(.vertical, 12)
-        .padding(.leading, 8)
-        .padding(.trailing, 12)
-        .background(cardBackground(isPinned: file.isPinned, isCopied: false), in: shape)
-        .overlay(
-            cardBorderOverlay(
-                shape: shape,
-                isPinned: file.isPinned,
-                isLocked: file.isLocked,
-                isCopied: false,
-                isDragging: isDragging
-            )
-        )
-        .shadow(
-            color: colorScheme == .light ? Color.black.opacity(0.04) : .clear,
-            radius: colorScheme == .light ? 10 : 0,
-            y: colorScheme == .light ? 3 : 0
-        )
-    }
-
-    private func textStreamCard(_ item: SharedText, isDragging: Bool) -> some View {
-        let transferItem = TransferItem.text(item)
-        let isLong = item.text.count > 180 || item.text.components(separatedBy: .newlines).count > 3
-        let isExpanded = expandedTextIDs.contains(item.id)
-        let isCopied = model.copiedToken == item.id.uuidString
-        let urls = item.detectedURLs
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 10) {
-                dragHandle(for: transferItem)
-                    .padding(.top, 2)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(item.text)
-                        .font(.callout)
-                        .foregroundStyle(BrandTheme.textPrimary)
-                        .lineLimit(isExpanded ? nil : 3)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                    if !urls.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
-                                ForEach(urls, id: \.absoluteString) { url in
-                                    Button {
-                                        model.openExternalURL(url)
-                                    } label: {
-                                        HStack(spacing: 5) {
-                                            Image(systemName: "arrow.up.right.square")
-                                                .font(.caption2.weight(.semibold))
-                                            Text(shortURLDisplay(url))
-                                                .font(.caption2.weight(.semibold))
-                                                .lineLimit(1)
-                                        }
-                                        .foregroundStyle(BrandTheme.accentOnSoft)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 4)
-                                        .background(BrandTheme.accentSoft, in: Capsule())
-                                        .overlay(Capsule().stroke(BrandTheme.accent.opacity(0.25), lineWidth: 1))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .help(url.absoluteString)
-                                }
-                            }
-                        }
-                    }
-
-                    HStack(spacing: 8) {
-                        if item.isPinned {
-                            pinnedBadgePill
-                        }
-                        if item.isLocked {
-                            lockedBadgePill
-                        }
-                        Text("\(item.text.count.formatted()) \(model.t(.charactersUnit))")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(BrandTheme.textTertiary)
-                        Text("·")
-                            .font(.caption2)
-                            .foregroundStyle(BrandTheme.textTertiary)
-                        Text(item.createdAt, format: .dateTime.month(.abbreviated).day().hour().minute())
-                            .font(.caption2)
-                            .foregroundStyle(BrandTheme.textTertiary)
-
-                        if isLong {
-                            Button(isExpanded ? model.t(.showLess) : model.t(.showMore)) {
-                                withAnimation(.easeOut(duration: 0.15)) {
-                                    if isExpanded {
-                                        expandedTextIDs.remove(item.id)
-                                    } else {
-                                        expandedTextIDs.insert(item.id)
-                                    }
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(BrandTheme.accent)
-                        }
-                    }
-                }
-
-                HStack(spacing: 4) {
-                    pinActionButton(for: transferItem)
-                    lockActionButton(for: transferItem)
-
-                    Button {
-                        model.copyText(item.text, itemID: item.id)
-                    } label: {
-                        Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(isCopied ? BrandTheme.signalText : BrandTheme.textSecondary)
-                            .frame(width: 28, height: 28)
-                            .background(
-                                isCopied ? BrandTheme.signalSoft : BrandTheme.surfaceElevated,
-                                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .stroke(isCopied ? BrandTheme.signalBorder : BrandTheme.border, lineWidth: 1)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .help(isCopied ? model.t(.copied) : model.t(.copy))
-
-                    rowActionButton(
-                        systemImage: "trash",
-                        help: item.isLocked ? model.t(.lockedCannotRemove) : model.t(.remove),
-                        destructive: true,
-                        disabled: item.isLocked
-                    ) {
-                        pendingRemoveText = item
-                    }
-                }
-            }
-        }
-        .padding(.vertical, 12)
-        .padding(.leading, 8)
-        .padding(.trailing, 12)
-        .background(cardBackground(isPinned: item.isPinned, isCopied: isCopied), in: shape)
-        .overlay(
-            cardBorderOverlay(
-                shape: shape,
-                isPinned: item.isPinned,
-                isLocked: item.isLocked,
-                isCopied: isCopied,
-                isDragging: isDragging
-            )
-        )
-        .contentShape(shape)
-        .onTapGesture {
-            model.copyText(item.text, itemID: item.id)
-        }
-    }
-
-    private var pinnedBadgePill: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "pin.fill")
-                .font(.system(size: 8.5, weight: .semibold))
-            Text(model.t(.pinnedSection))
-                .font(.caption2.weight(.semibold))
-                .lineLimit(1)
-        }
-        .foregroundStyle(BrandTheme.accentOnSoft)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 1.5)
-        .background(BrandTheme.accentSoft, in: Capsule())
-        .overlay(Capsule().stroke(BrandTheme.accent.opacity(0.24), lineWidth: 1))
-    }
-
-    private var lockedBadgePill: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 8.5, weight: .semibold))
-            Text(model.t(.lockedBadge))
-                .font(.caption2.weight(.semibold))
-                .lineLimit(1)
-        }
-        .foregroundStyle(BrandTheme.warningOnSoft)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 1.5)
-        .background(BrandTheme.warningSoft, in: Capsule())
-        .overlay(Capsule().stroke(BrandTheme.warningBorder, lineWidth: 1))
-    }
-
-    @ViewBuilder
-    private func dragHandle(for item: TransferItem) -> some View {
-        let handle = DragGripHandleView(
-            isEnabled: isDragReorderEnabled,
-            isPinned: item.isPinned,
-            helpText: isDragReorderEnabled ? model.t(.dragToReorder) : model.t(.dragDisabledWhileSearching)
-        )
-        if isDragReorderEnabled {
-            handle.onDrag {
-                beginDrag(for: item)
-            } preview: {
-                dragPreviewPill(for: item)
-            }
-        } else {
-            handle
-        }
-    }
-
     private func dragPreviewPill(for item: TransferItem) -> some View {
         let iconName: String
         let title: String
@@ -782,94 +565,6 @@ struct TransferStudioView: View {
         )
     }
 
-    private func pinActionButton(for item: TransferItem) -> some View {
-        let isPinned = item.isPinned
-        return Button {
-            withAnimation(.easeOut(duration: 0.18)) {
-                model.togglePin(item)
-            }
-        } label: {
-            Image(systemName: isPinned ? "pin.fill" : "pin")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(isPinned ? BrandTheme.accentOnSoft : BrandTheme.textSecondary)
-                .frame(width: 28, height: 28)
-                .background(
-                    isPinned ? BrandTheme.accentSoft : BrandTheme.surfaceElevated,
-                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(isPinned ? BrandTheme.accent.opacity(0.35) : BrandTheme.border, lineWidth: 1)
-                )
-        }
-        .buttonStyle(.plain)
-        .help(isPinned ? model.t(.unpinItem) : model.t(.pinItem))
-    }
-
-    private func lockActionButton(for item: TransferItem) -> some View {
-        let isLocked = item.isLocked
-        return Button {
-            withAnimation(.easeOut(duration: 0.16)) {
-                model.toggleLock(item)
-            }
-        } label: {
-            Image(systemName: isLocked ? "lock.fill" : "lock.open")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(isLocked ? BrandTheme.warningOnSoft : BrandTheme.textSecondary)
-                .frame(width: 28, height: 28)
-                .background(
-                    isLocked ? BrandTheme.warningSoft : BrandTheme.surfaceElevated,
-                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(isLocked ? BrandTheme.warningBorder : BrandTheme.border, lineWidth: 1)
-                )
-        }
-        .buttonStyle(.plain)
-        .help(isLocked ? model.t(.unlockItem) : model.t(.lockItem))
-    }
-
-    private func cardBackground(isPinned: Bool, isCopied: Bool) -> AnyShapeStyle {
-        if isCopied {
-            return AnyShapeStyle(BrandTheme.signalSoft.opacity(0.6))
-        }
-        if isPinned {
-            return AnyShapeStyle(
-                LinearGradient(
-                    colors: [
-                        BrandTheme.accentSoft.opacity(colorScheme == .light ? 0.34 : 0.22),
-                        BrandTheme.surface
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-            )
-        }
-        return AnyShapeStyle(BrandTheme.surface)
-    }
-
-    @ViewBuilder
-    private func cardBorderOverlay(
-        shape: RoundedRectangle,
-        isPinned: Bool,
-        isLocked: Bool,
-        isCopied: Bool,
-        isDragging: Bool
-    ) -> some View {
-        if isDragging {
-            shape.stroke(BrandTheme.accent.opacity(0.65), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-        } else if isCopied {
-            shape.stroke(BrandTheme.signalBorder, lineWidth: 1)
-        } else if isPinned {
-            shape.stroke(BrandTheme.accent.opacity(0.35), lineWidth: 1)
-        } else if isLocked {
-            shape.stroke(BrandTheme.warningBorder, lineWidth: 1)
-        } else {
-            shape.stroke(BrandTheme.border, lineWidth: 1)
-        }
-    }
-
     // MARK: - Drag Session Lifecycle
 
     private func beginDrag(for item: TransferItem) -> NSItemProvider {
@@ -901,8 +596,13 @@ struct TransferStudioView: View {
         if lastSwappedTargetKey == target && now - lastReorderSwapTime < 0.14 {
             return
         }
-        let didMove = withAnimation(.easeOut(duration: 0.16)) {
-            model.previewMoveItem(source: source, target: target)
+        let didMove: Bool
+        if reduceMotion {
+            didMove = model.previewMoveItem(source: source, target: target)
+        } else {
+            didMove = withAnimation(.easeOut(duration: 0.16)) {
+                model.previewMoveItem(source: source, target: target)
+            }
         }
         if didMove {
             lastSwappedTargetKey = target
@@ -961,29 +661,640 @@ struct TransferStudioView: View {
         lastSwappedTargetKey = nil
         model.commitReorderedState()
     }
+}
 
-    private func rowActionButton(
-        systemImage: String,
-        help: String,
-        destructive: Bool = false,
-        disabled: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
+// MARK: - Studio Header & Filter Controls
+
+private struct MonitorPanelToggleButton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    let isOpen: Bool
+    let label: String
+    let cpuReadout: String?
+    let helpText: String
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(destructive ? BrandTheme.danger : BrandTheme.textSecondary)
-                .frame(width: 28, height: 28)
-                .background(BrandTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(BrandTheme.border, lineWidth: 1)
-                )
+            HStack(spacing: 6) {
+                Image(systemName: "sidebar.right")
+                    .font(.caption.weight(.semibold))
+                if !isOpen {
+                    Text(label)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                    if let cpuReadout {
+                        Text("·")
+                            .font(.caption2.weight(.semibold))
+                            .opacity(0.55)
+                        Text("CPU \(cpuReadout)")
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .foregroundStyle(foregroundColor)
+            .padding(.horizontal, isOpen ? 8 : 10)
+            .frame(height: 26)
+            .background(backgroundColor, in: Capsule())
+            .overlay(
+                Capsule().stroke(borderColor, lineWidth: isOpen || isHovered ? 0.75 : 0)
+            )
+            .fixedSize(horizontal: true, vertical: false)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(disabled)
-        .opacity(disabled ? 0.38 : 1.0)
-        .help(help)
+        .help(helpText)
+        .accessibilityLabel(helpText)
+        .onHover { isHovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.13), value: isHovered)
+    }
+
+    private var foregroundColor: Color {
+        if isOpen { return BrandTheme.accentOnSoft }
+        return isHovered ? BrandTheme.textPrimary : BrandTheme.textSecondary
+    }
+
+    private var backgroundColor: Color {
+        if isOpen { return BrandTheme.accentSoft }
+        return isHovered ? BrandTheme.controlHover : BrandTheme.controlFill
+    }
+
+    private var borderColor: Color {
+        if isOpen { return BrandTheme.accent.opacity(0.32) }
+        return BrandTheme.borderSubtle
+    }
+}
+
+private struct FilterPillButton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    let title: String
+    let isActive: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle(isActive ? BrandTheme.onAccent : (isHovered ? BrandTheme.textPrimary : BrandTheme.textSecondary))
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .background(
+                    isActive ? BrandTheme.accent : (isHovered ? BrandTheme.controlHover : .clear),
+                    in: Capsule()
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
+    }
+}
+
+// MARK: - Stream Cards (Hover-Progressive Actions + Context Menus)
+
+private struct FileStreamCardView<DragPreview: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var model: AppModel
+    @State private var isHovered = false
+
+    let file: SharedFile
+    let thumb: NSImage?
+    let isSelected: Bool
+    let isDragging: Bool
+    let isDragReorderEnabled: Bool
+    let onSelect: () -> Void
+    let onBeginDrag: () -> NSItemProvider
+    let onPreview: () -> Void
+    let onOpen: () -> Void
+    let onReveal: () -> Void
+    let onSaveCopy: () -> Void
+    let onTogglePin: () -> Void
+    let onToggleLock: () -> Void
+    let onRemove: () -> Void
+    @ViewBuilder let dragPreview: () -> DragPreview
+
+    private var showHoverActions: Bool {
+        isHovered || isDragging
+    }
+
+    var body: some View {
+        let category = file.category
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+
+        ZStack(alignment: .trailing) {
+            HStack(spacing: 10) {
+                cardDragHandle
+
+                Button(action: onPreview) {
+                    if let thumb {
+                        Image(nsImage: thumb)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 46, height: 46)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .stroke(BrandTheme.borderSubtle, lineWidth: 1)
+                            )
+                    } else {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(BrandTheme.categoryWell(category))
+                            Image(systemName: category.sfSymbol)
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(BrandTheme.categoryForeground(category))
+                        }
+                        .frame(width: 46, height: 46)
+                    }
+                }
+                .buttonStyle(.plain)
+                .help("\(model.t(.quickPreview)) (Space)")
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(file.name)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(BrandTheme.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(file.name)
+
+                    HStack(spacing: 6) {
+                        if file.isPinned {
+                            StreamBadgePill(
+                                symbol: "pin.fill",
+                                text: model.t(.pinnedSection),
+                                foreground: BrandTheme.accentOnSoft,
+                                background: BrandTheme.accentSoft,
+                                border: BrandTheme.accent.opacity(0.24)
+                            )
+                        }
+                        if file.isLocked {
+                            StreamBadgePill(
+                                symbol: "lock.fill",
+                                text: model.t(.lockedBadge),
+                                foreground: BrandTheme.warningOnSoft,
+                                background: BrandTheme.warningSoft,
+                                border: BrandTheme.warningBorder
+                            )
+                        }
+                        if file.source == .phone {
+                            StreamBadgePill(
+                                symbol: "iphone",
+                                text: model.t(.fromPhoneBadge),
+                                foreground: BrandTheme.signalText,
+                                background: BrandTheme.signalSoft,
+                                border: BrandTheme.signalBorder
+                            )
+                        }
+                        Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(BrandTheme.textSecondary)
+                        Text("·")
+                            .font(.caption2)
+                            .foregroundStyle(BrandTheme.textTertiary)
+                        Text(file.createdAt, format: .dateTime.month(.abbreviated).day().hour().minute())
+                            .font(.caption2)
+                            .foregroundStyle(BrandTheme.textTertiary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                // Resting trailing primary action (Quick Look for all file types)
+                NativeIconButton(
+                    systemImage: "eye",
+                    help: "\(model.t(.quickPreview)) (Space)",
+                    size: 28,
+                    action: onPreview
+                )
+                .opacity(showHoverActions ? 0 : 0.72)
+                .allowsHitTesting(!showHoverActions)
+            }
+
+            if showHoverActions {
+                HStack(spacing: 2) {
+                    NativeIconButton(
+                        systemImage: file.isPinned ? "pin.fill" : "pin",
+                        help: file.isPinned ? model.t(.unpinItem) : model.t(.pinItem),
+                        size: 26,
+                        isActive: file.isPinned,
+                        activeForeground: BrandTheme.accentOnSoft,
+                        activeBackground: BrandTheme.accentSoft,
+                        action: onTogglePin
+                    )
+                    NativeIconButton(
+                        systemImage: file.isLocked ? "lock.fill" : "lock.open",
+                        help: file.isLocked ? model.t(.unlockItem) : model.t(.lockItem),
+                        size: 26,
+                        isActive: file.isLocked,
+                        activeForeground: BrandTheme.warningOnSoft,
+                        activeBackground: BrandTheme.warningSoft,
+                        action: onToggleLock
+                    )
+                    NativeIconButton(
+                        systemImage: "eye",
+                        help: "\(model.t(.quickPreview)) (Space)",
+                        size: 26,
+                        action: onPreview
+                    )
+                    NativeIconButton(
+                        systemImage: "folder",
+                        help: model.t(.reveal),
+                        size: 26,
+                        action: onReveal
+                    )
+                    NativeIconButton(
+                        systemImage: "square.and.arrow.down",
+                        help: model.t(.saveCopy),
+                        size: 26,
+                        action: onSaveCopy
+                    )
+                    NativeIconButton(
+                        systemImage: "trash",
+                        help: file.isLocked ? model.t(.lockedCannotRemove) : model.t(.remove),
+                        size: 26,
+                        destructive: true,
+                        disabled: file.isLocked,
+                        action: onRemove
+                    )
+                }
+                .padding(.horizontal, 5)
+                .padding(.vertical, 3)
+                .background(BrandTheme.surface.opacity(0.96), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .stroke(BrandTheme.borderSubtle, lineWidth: 0.75)
+                )
+                .shadow(color: Color.black.opacity(colorScheme == .light ? 0.08 : 0.28), radius: 8, y: 2)
+                .transition(.opacity)
+            }
+        }
+        .padding(.vertical, 11)
+        .padding(.leading, 8)
+        .padding(.trailing, 12)
+        .background(streamCardBackground(isPinned: file.isPinned, isCopied: false, colorScheme: colorScheme), in: shape)
+        .overlay(
+            streamCardBorderOverlay(
+                shape: shape,
+                isPinned: file.isPinned,
+                isLocked: file.isLocked,
+                isCopied: false,
+                isSelected: isSelected,
+                isDragging: isDragging,
+                isHovered: isHovered
+            )
+        )
+        .shadow(
+            color: colorScheme == .light ? Color.black.opacity(isHovered ? 0.065 : 0.035) : .clear,
+            radius: colorScheme == .light ? (isHovered ? 10 : 6) : 0,
+            y: colorScheme == .light ? 2 : 0
+        )
+        .contentShape(shape)
+        .onTapGesture {
+            onSelect()
+        }
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isHovered)
+        .contextMenu {
+            Button(model.t(.quickPreview), systemImage: "eye", action: onPreview)
+            Button(model.t(.openFile), systemImage: "arrow.up.right.square", action: onOpen)
+            Button(model.t(.reveal), systemImage: "folder", action: onReveal)
+            Button(model.t(.saveCopy), systemImage: "square.and.arrow.down", action: onSaveCopy)
+            Divider()
+            Button(
+                file.isPinned ? model.t(.unpinItem) : model.t(.pinItem),
+                systemImage: file.isPinned ? "pin.slash" : "pin",
+                action: onTogglePin
+            )
+            Button(
+                file.isLocked ? model.t(.unlockItem) : model.t(.lockItem),
+                systemImage: file.isLocked ? "lock.open" : "lock",
+                action: onToggleLock
+            )
+            Divider()
+            Button(role: .destructive, action: onRemove) {
+                Label(model.t(.remove), systemImage: "trash")
+            }
+            .disabled(file.isLocked)
+        }
+    }
+
+    @ViewBuilder
+    private var cardDragHandle: some View {
+        let handle = DragGripHandleView(
+            isEnabled: isDragReorderEnabled,
+            isPinned: file.isPinned,
+            isParentHovered: showHoverActions,
+            helpText: isDragReorderEnabled ? model.t(.dragToReorder) : model.t(.dragDisabledWhileSearching)
+        )
+        if isDragReorderEnabled {
+            handle.onDrag(onBeginDrag, preview: dragPreview)
+        } else {
+            handle
+        }
+    }
+}
+
+private struct TextStreamCardView<DragPreview: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var model: AppModel
+    @State private var isHovered = false
+
+    let item: SharedText
+    let isExpanded: Bool
+    let isCopied: Bool
+    let isDragging: Bool
+    let isDragReorderEnabled: Bool
+    let onBeginDrag: () -> NSItemProvider
+    let onCopy: () -> Void
+    let onOpenURL: (URL) -> Void
+    let onToggleExpanded: () -> Void
+    let onTogglePin: () -> Void
+    let onToggleLock: () -> Void
+    let onRemove: () -> Void
+    @ViewBuilder let dragPreview: () -> DragPreview
+
+    private var isLong: Bool {
+        item.text.count > 180 || item.text.components(separatedBy: .newlines).count > 3
+    }
+
+    private var showHoverActions: Bool {
+        isHovered || isDragging
+    }
+
+    var body: some View {
+        let urls = item.detectedURLs
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+
+        ZStack(alignment: .topTrailing) {
+            HStack(alignment: .top, spacing: 10) {
+                cardDragHandle
+                    .padding(.top, 2)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(item.text)
+                        .font(.callout)
+                        .foregroundStyle(BrandTheme.textPrimary)
+                        .lineLimit(isExpanded ? nil : 3)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.trailing, 34)
+
+                    if !urls.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(urls, id: \.absoluteString) { url in
+                                    HoverURLChip(url: url, onOpen: onOpenURL)
+                                }
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 7) {
+                        if item.isPinned {
+                            StreamBadgePill(
+                                symbol: "pin.fill",
+                                text: model.t(.pinnedSection),
+                                foreground: BrandTheme.accentOnSoft,
+                                background: BrandTheme.accentSoft,
+                                border: BrandTheme.accent.opacity(0.24)
+                            )
+                        }
+                        if item.isLocked {
+                            StreamBadgePill(
+                                symbol: "lock.fill",
+                                text: model.t(.lockedBadge),
+                                foreground: BrandTheme.warningOnSoft,
+                                background: BrandTheme.warningSoft,
+                                border: BrandTheme.warningBorder
+                            )
+                        }
+                        if item.source == .phone {
+                            StreamBadgePill(
+                                symbol: "iphone",
+                                text: model.t(.fromPhoneBadge),
+                                foreground: BrandTheme.signalText,
+                                background: BrandTheme.signalSoft,
+                                border: BrandTheme.signalBorder
+                            )
+                        }
+                        Text("\(item.text.count.formatted()) \(model.t(.charactersUnit))")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(BrandTheme.textTertiary)
+                        Text("·")
+                            .font(.caption2)
+                            .foregroundStyle(BrandTheme.textTertiary)
+                        Text(item.createdAt, format: .dateTime.month(.abbreviated).day().hour().minute())
+                            .font(.caption2)
+                            .foregroundStyle(BrandTheme.textTertiary)
+
+                        if isLong {
+                            Button(isExpanded ? model.t(.showLess) : model.t(.showMore), action: onToggleExpanded)
+                                .buttonStyle(.plain)
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(BrandTheme.accent)
+                        }
+                    }
+                }
+            }
+
+            if showHoverActions {
+                HStack(spacing: 2) {
+                    NativeIconButton(
+                        systemImage: item.isPinned ? "pin.fill" : "pin",
+                        help: item.isPinned ? model.t(.unpinItem) : model.t(.pinItem),
+                        size: 26,
+                        isActive: item.isPinned,
+                        activeForeground: BrandTheme.accentOnSoft,
+                        activeBackground: BrandTheme.accentSoft,
+                        action: onTogglePin
+                    )
+                    NativeIconButton(
+                        systemImage: item.isLocked ? "lock.fill" : "lock.open",
+                        help: item.isLocked ? model.t(.unlockItem) : model.t(.lockItem),
+                        size: 26,
+                        isActive: item.isLocked,
+                        activeForeground: BrandTheme.warningOnSoft,
+                        activeBackground: BrandTheme.warningSoft,
+                        action: onToggleLock
+                    )
+                    NativeIconButton(
+                        systemImage: isCopied ? "checkmark" : "doc.on.doc",
+                        help: isCopied ? model.t(.copied) : model.t(.copy),
+                        size: 26,
+                        iconFont: .caption.weight(.semibold),
+                        isActive: isCopied,
+                        activeForeground: BrandTheme.signalText,
+                        activeBackground: BrandTheme.signalSoft,
+                        action: onCopy
+                    )
+                    NativeIconButton(
+                        systemImage: "trash",
+                        help: item.isLocked ? model.t(.lockedCannotRemove) : model.t(.remove),
+                        size: 26,
+                        destructive: true,
+                        disabled: item.isLocked,
+                        action: onRemove
+                    )
+                }
+                .padding(.horizontal, 5)
+                .padding(.vertical, 3)
+                .background(BrandTheme.surface.opacity(0.96), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .stroke(BrandTheme.borderSubtle, lineWidth: 0.75)
+                )
+                .shadow(color: Color.black.opacity(colorScheme == .light ? 0.08 : 0.28), radius: 8, y: 2)
+                .transition(.opacity)
+            } else {
+                NativeIconButton(
+                    systemImage: isCopied ? "checkmark" : "doc.on.doc",
+                    help: isCopied ? model.t(.copied) : model.t(.copy),
+                    size: 28,
+                    iconFont: .caption.weight(.semibold),
+                    isActive: isCopied,
+                    activeForeground: BrandTheme.signalText,
+                    activeBackground: BrandTheme.signalSoft,
+                    action: onCopy
+                )
+                .opacity(isCopied ? 1.0 : 0.72)
+            }
+        }
+        .padding(.vertical, 11)
+        .padding(.leading, 8)
+        .padding(.trailing, 12)
+        .background(streamCardBackground(isPinned: item.isPinned, isCopied: isCopied, colorScheme: colorScheme), in: shape)
+        .overlay(
+            streamCardBorderOverlay(
+                shape: shape,
+                isPinned: item.isPinned,
+                isLocked: item.isLocked,
+                isCopied: isCopied,
+                isSelected: false,
+                isDragging: isDragging,
+                isHovered: isHovered
+            )
+        )
+        .shadow(
+            color: colorScheme == .light ? Color.black.opacity(isHovered ? 0.065 : 0.035) : .clear,
+            radius: colorScheme == .light ? (isHovered ? 10 : 6) : 0,
+            y: colorScheme == .light ? 2 : 0
+        )
+        .contentShape(shape)
+        .onTapGesture(count: 2) {
+            onCopy()
+        }
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isHovered)
+        .contextMenu {
+            Button(model.t(.copy), systemImage: "doc.on.doc", action: onCopy)
+            if let firstURL = urls.first {
+                Button(firstURL.host ?? firstURL.absoluteString, systemImage: "arrow.up.right.square") {
+                    onOpenURL(firstURL)
+                }
+            }
+            if isLong {
+                Button(
+                    isExpanded ? model.t(.showLess) : model.t(.showMore),
+                    systemImage: isExpanded ? "chevron.up" : "chevron.down",
+                    action: onToggleExpanded
+                )
+            }
+            Divider()
+            Button(
+                item.isPinned ? model.t(.unpinItem) : model.t(.pinItem),
+                systemImage: item.isPinned ? "pin.slash" : "pin",
+                action: onTogglePin
+            )
+            Button(
+                item.isLocked ? model.t(.unlockItem) : model.t(.lockItem),
+                systemImage: item.isLocked ? "lock.open" : "lock",
+                action: onToggleLock
+            )
+            Divider()
+            Button(role: .destructive, action: onRemove) {
+                Label(model.t(.remove), systemImage: "trash")
+            }
+            .disabled(item.isLocked)
+        }
+    }
+
+    @ViewBuilder
+    private var cardDragHandle: some View {
+        let handle = DragGripHandleView(
+            isEnabled: isDragReorderEnabled,
+            isPinned: item.isPinned,
+            isParentHovered: showHoverActions,
+            helpText: isDragReorderEnabled ? model.t(.dragToReorder) : model.t(.dragDisabledWhileSearching)
+        )
+        if isDragReorderEnabled {
+            handle.onDrag(onBeginDrag, preview: dragPreview)
+        } else {
+            handle
+        }
+    }
+}
+
+private struct StreamBadgePill: View {
+    let symbol: String
+    let text: String
+    let foreground: Color
+    let background: Color
+    let border: Color
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol)
+                .font(.system(size: 8.5, weight: .semibold))
+            Text(text)
+                .font(.caption2.weight(.semibold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(foreground)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 1.5)
+        .background(background, in: Capsule())
+        .overlay(Capsule().stroke(border, lineWidth: 0.75))
+    }
+}
+
+private struct HoverURLChip: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    let url: URL
+    let onOpen: (URL) -> Void
+
+    var body: some View {
+        Button {
+            onOpen(url)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.up.right.square")
+                    .font(.caption2.weight(.semibold))
+                Text(shortURLDisplay(url))
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(BrandTheme.accentOnSoft)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(isHovered ? BrandTheme.accentSoft.opacity(1.35) : BrandTheme.accentSoft, in: Capsule())
+            .overlay(Capsule().stroke(BrandTheme.accent.opacity(isHovered ? 0.45 : 0.22), lineWidth: 0.75))
+        }
+        .buttonStyle(.plain)
+        .help(url.absoluteString)
+        .onHover { isHovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
     }
 
     private func shortURLDisplay(_ url: URL) -> String {
@@ -997,23 +1308,71 @@ struct TransferStudioView: View {
     }
 }
 
+private func streamCardBackground(isPinned: Bool, isCopied: Bool, colorScheme: ColorScheme) -> AnyShapeStyle {
+    if isCopied {
+        return AnyShapeStyle(BrandTheme.signalSoft.opacity(0.6))
+    }
+    if isPinned {
+        return AnyShapeStyle(
+            LinearGradient(
+                colors: [
+                    BrandTheme.accentSoft.opacity(colorScheme == .light ? 0.34 : 0.22),
+                    BrandTheme.surface
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        )
+    }
+    return AnyShapeStyle(BrandTheme.surface)
+}
+
+@ViewBuilder
+private func streamCardBorderOverlay(
+    shape: RoundedRectangle,
+    isPinned: Bool,
+    isLocked: Bool,
+    isCopied: Bool,
+    isSelected: Bool,
+    isDragging: Bool,
+    isHovered: Bool
+) -> some View {
+    if isDragging {
+        shape.stroke(BrandTheme.accent.opacity(0.65), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+    } else if isCopied {
+        shape.stroke(BrandTheme.signalBorder, lineWidth: 1)
+    } else if isSelected {
+        shape.stroke(BrandTheme.accent.opacity(0.65), lineWidth: 1.25)
+    } else if isPinned {
+        shape.stroke(BrandTheme.accent.opacity(isHovered ? 0.50 : 0.32), lineWidth: 1)
+    } else if isLocked {
+        shape.stroke(BrandTheme.warningBorder, lineWidth: 1)
+    } else {
+        shape.stroke(isHovered ? BrandTheme.border : BrandTheme.borderSubtle, lineWidth: 1)
+    }
+}
+
 // MARK: - 6-Dot Drag Handle & Drop Delegates
 
 private struct DragGripHandleView: View {
     let isEnabled: Bool
     let isPinned: Bool
+    let isParentHovered: Bool
     let helpText: String
 
     @State private var isHovering = false
 
     private var dotColor: Color {
         if !isEnabled {
-            return BrandTheme.textTertiary.opacity(0.22)
+            return BrandTheme.textTertiary.opacity(0.20)
         }
         if isHovering {
-            return isPinned ? BrandTheme.accent : BrandTheme.textSecondary
+            return isPinned ? BrandTheme.accent : BrandTheme.textPrimary
         }
-        return BrandTheme.textTertiary.opacity(0.50)
+        if isParentHovered {
+            return BrandTheme.textSecondary.opacity(0.75)
+        }
+        return BrandTheme.textTertiary.opacity(0.32)
     }
 
     var body: some View {
@@ -1031,7 +1390,7 @@ private struct DragGripHandleView: View {
         }
         .frame(width: 18, height: 32)
         .background(
-            isEnabled && isHovering ? BrandTheme.surfaceElevated.opacity(0.9) : .clear,
+            isEnabled && isHovering ? BrandTheme.controlHover : .clear,
             in: RoundedRectangle(cornerRadius: 5, style: .continuous)
         )
         .overlay(

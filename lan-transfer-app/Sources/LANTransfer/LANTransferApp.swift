@@ -1,4 +1,5 @@
 import AppKit
+import LANTransferCore
 
 @main
 enum LANTransferMain {
@@ -7,7 +8,10 @@ enum LANTransferMain {
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
-        app.setActivationPolicy(.regular)
+        let dockMode = DockVisibilityMode.fromStoredRawValue(
+            UserDefaults.standard.string(forKey: "dockVisibilityMode")
+        )
+        app.setActivationPolicy(dockMode == .dockAndMenuBar ? .regular : .accessory)
         app.run()
     }
 }

@@ -10,7 +10,7 @@ enum PhonePageAssets {
           <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
           <meta name="theme-color" content="#F4F6FA" media="(prefers-color-scheme: light)">
           <meta name="theme-color" content="#0B0F17" media="(prefers-color-scheme: dark)">
-          <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22ab-bg%22%20x1=%2210%25%22%20y1=%2292%25%22%20x2=%2290%25%22%20y2=%228%25%22%3E%3Cstop%20offset=%220%25%22%20stop-color=%22%231E3A8A%22/%3E%3Cstop%20offset=%2256%25%22%20stop-color=%22%230B6BCB%22/%3E%3Cstop%20offset=%22100%25%22%20stop-color=%22%2306B6D4%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22ab-rim%22%20x1=%2250%25%22%20y1=%220%25%22%20x2=%2250%25%22%20y2=%22100%25%22%3E%3Cstop%20offset=%220%25%22%20stop-color=%22%23FFFFFF%22%20stop-opacity=%220.52%22/%3E%3Cstop%20offset=%22100%25%22%20stop-color=%22%23071430%22%20stop-opacity=%220.25%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20x=%221%22%20y=%221%22%20width=%2230%22%20height=%2230%22%20rx=%228.5%22%20fill=%22url(%23ab-bg)%22/%3E%3Crect%20x=%221.5%22%20y=%221.5%22%20width=%2229%22%20height=%2229%22%20rx=%228%22%20fill=%22none%22%20stroke=%22url(%23ab-rim)%22%20stroke-width=%220.8%22/%3E%3Cg%20fill=%22none%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M7.6%2016.8C7.6%2011.7%2011.2%209.4%2016.2%209.4H23%22%20stroke=%22%23FFFFFF%22%20stroke-width=%222.65%22/%3E%3Cpath%20d=%22M19.7%206L23.8%209.4L19.7%2012.8%22%20stroke=%22%23FFFFFF%22%20stroke-width=%222.65%22/%3E%3Cpath%20d=%22M24.4%2015.2C24.4%2020.3%2020.8%2022.6%2015.8%2022.6H9%22%20stroke=%22%23B6ECFF%22%20stroke-width=%222.65%22/%3E%3Cpath%20d=%22M12.3%2026L8.2%2022.6L12.3%2019.2%22%20stroke=%22%23B6ECFF%22%20stroke-width=%222.65%22/%3E%3C/g%3E%3Ccircle%20cx=%2216%22%20cy=%2216%22%20r=%222.1%22%20fill=%22%23FFFFFF%22/%3E%3C/svg%3E">
+          <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22ab-bg%22%20x1=%228%25%22%20y1=%2294%25%22%20x2=%2292%25%22%20y2=%226%25%22%3E%3Cstop%20offset=%220%25%22%20stop-color=%22%2309184D%22/%3E%3Cstop%20offset=%2254%25%22%20stop-color=%22%230B6BCB%22/%3E%3Cstop%20offset=%22100%25%22%20stop-color=%22%2315D4EC%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22ab-rim%22%20x1=%2250%25%22%20y1=%220%25%22%20x2=%2250%25%22%20y2=%22100%25%22%3E%3Cstop%20offset=%220%25%22%20stop-color=%22%23FFFFFF%22%20stop-opacity=%220.72%22/%3E%3Cstop%20offset=%2245%25%22%20stop-color=%22%23BAE6FD%22%20stop-opacity=%220.22%22/%3E%3Cstop%20offset=%22100%25%22%20stop-color=%22%2305102E%22%20stop-opacity=%220.38%22/%3E%3C/linearGradient%3E%3CradialGradient%20id=%22ab-orb%22%20cx=%2238%25%22%20cy=%2232%25%22%20r=%2268%25%22%3E%3Cstop%20offset=%220%25%22%20stop-color=%22%23FFFFFF%22/%3E%3Cstop%20offset=%2262%25%22%20stop-color=%22%23D6F7FF%22/%3E%3Cstop%20offset=%22100%25%22%20stop-color=%22%2367E8F9%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect%20x=%221%22%20y=%221%22%20width=%2230%22%20height=%2230%22%20rx=%228.5%22%20fill=%22url(%23ab-bg)%22/%3E%3Cellipse%20cx=%2216%22%20cy=%225.5%22%20rx=%2214%22%20ry=%226.5%22%20fill=%22%23FFFFFF%22%20fill-opacity=%220.16%22/%3E%3Crect%20x=%221.5%22%20y=%221.5%22%20width=%2229%22%20height=%2229%22%20rx=%228%22%20fill=%22none%22%20stroke=%22url(%23ab-rim)%22%20stroke-width=%220.95%22/%3E%3Cg%20fill=%22none%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%3E%3Cpath%20d=%22M7.4%2016.4C7.6%2011.6%2011%209.6%2015.8%209.6H23%22%20stroke=%22%23FFFFFF%22%20stroke-opacity=%220.94%22%20stroke-width=%222.75%22/%3E%3Cpath%20d=%22M19.6%206.2L23.8%209.6L19.6%2013%22%20stroke=%22%23FFFFFF%22%20stroke-opacity=%220.94%22%20stroke-width=%222.75%22/%3E%3Cpath%20d=%22M24.6%2015.6C24.4%2020.4%2021%2022.4%2016.2%2022.4H9%22%20stroke=%22%23A8EEFF%22%20stroke-opacity=%220.92%22%20stroke-width=%222.75%22/%3E%3Cpath%20d=%22M12.4%2025.8L8.2%2022.4L12.4%2019%22%20stroke=%22%23A8EEFF%22%20stroke-opacity=%220.92%22%20stroke-width=%222.75%22/%3E%3C/g%3E%3Ccircle%20cx=%2216%22%20cy=%2216%22%20r=%222.35%22%20fill=%22url(%23ab-orb)%22/%3E%3C/svg%3E">
           <title>LAN Transfer</title>
           <style>
         \(css)
@@ -23,25 +23,52 @@ enum PhonePageAssets {
                 <div class="brand-mark" id="brandMark" aria-hidden="true">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true">
                     <defs>
-                      <linearGradient id="airbeam-bg" x1="10%" y1="92%" x2="90%" y2="8%">
-                        <stop offset="0%" stop-color="#1E3A8A"/>
-                        <stop offset="56%" stop-color="#0B6BCB"/>
-                        <stop offset="100%" stop-color="#06B6D4"/>
+                      <linearGradient id="airbeam-bg" x1="8%" y1="94%" x2="92%" y2="6%">
+                        <stop offset="0%" stop-color="#09184D"/>
+                        <stop offset="54%" stop-color="#0B6BCB"/>
+                        <stop offset="100%" stop-color="#15D4EC"/>
+                      </linearGradient>
+                      <linearGradient id="airbeam-sheen" x1="50%" y1="0%" x2="50%" y2="100%">
+                        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+                        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
                       </linearGradient>
                       <linearGradient id="airbeam-rim" x1="50%" y1="0%" x2="50%" y2="100%">
-                        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
-                        <stop offset="100%" stop-color="#071430" stop-opacity="0.25"/>
+                        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+                        <stop offset="42%" stop-color="#BAE6FD" stop-opacity="0.24"/>
+                        <stop offset="100%" stop-color="#05102E" stop-opacity="0.38"/>
                       </linearGradient>
+                      <radialGradient id="airbeam-aura" cx="50%" cy="50%" r="42%">
+                        <stop offset="0%" stop-color="#67E8F9" stop-opacity="0.34"/>
+                        <stop offset="100%" stop-color="#0B6BCB" stop-opacity="0"/>
+                      </radialGradient>
+                      <radialGradient id="airbeam-orb" cx="38%" cy="32%" r="68%">
+                        <stop offset="0%" stop-color="#FFFFFF"/>
+                        <stop offset="62%" stop-color="#D6F7FF"/>
+                        <stop offset="100%" stop-color="#67E8F9"/>
+                      </radialGradient>
+                      <clipPath id="airbeam-clip">
+                        <rect x="1" y="1" width="30" height="30" rx="8.5"/>
+                      </clipPath>
                     </defs>
                     <rect x="1" y="1" width="30" height="30" rx="8.5" fill="url(#airbeam-bg)"/>
-                    <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="none" stroke="url(#airbeam-rim)" stroke-width="0.8"/>
-                    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M7.6 16.8C7.6 11.7 11.2 9.4 16.2 9.4H23" stroke="#FFFFFF" stroke-width="2.65"/>
-                      <path d="M19.7 6L23.8 9.4L19.7 12.8" stroke="#FFFFFF" stroke-width="2.65"/>
-                      <path d="M24.4 15.2C24.4 20.3 20.8 22.6 15.8 22.6H9" stroke="#B6ECFF" stroke-width="2.65"/>
-                      <path d="M12.3 26L8.2 22.6L12.3 19.2" stroke="#B6ECFF" stroke-width="2.65"/>
+                    <g clip-path="url(#airbeam-clip)">
+                      <circle cx="16" cy="16" r="12" fill="url(#airbeam-aura)"/>
+                      <ellipse cx="16" cy="5.5" rx="15" ry="7.2" fill="url(#airbeam-sheen)"/>
                     </g>
-                    <circle cx="16" cy="16" r="2.1" fill="#FFFFFF"/>
+                    <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="none" stroke="url(#airbeam-rim)" stroke-width="0.95"/>
+                    <g fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.28" transform="translate(0 1)">
+                      <path d="M7.4 16.4C7.6 11.6 11 9.6 15.8 9.6H23" stroke="#05102E" stroke-width="2.9"/>
+                      <path d="M19.6 6.2L23.8 9.6L19.6 13" stroke="#05102E" stroke-width="2.9"/>
+                      <path d="M24.6 15.6C24.4 20.4 21 22.4 16.2 22.4H9" stroke="#05102E" stroke-width="2.9"/>
+                      <path d="M12.4 25.8L8.2 22.4L12.4 19" stroke="#05102E" stroke-width="2.9"/>
+                    </g>
+                    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M7.4 16.4C7.6 11.6 11 9.6 15.8 9.6H23" stroke="#FFFFFF" stroke-opacity="0.95" stroke-width="2.75"/>
+                      <path d="M19.6 6.2L23.8 9.6L19.6 13" stroke="#FFFFFF" stroke-opacity="0.95" stroke-width="2.75"/>
+                      <path d="M24.6 15.6C24.4 20.4 21 22.4 16.2 22.4H9" stroke="#A8EEFF" stroke-opacity="0.92" stroke-width="2.75"/>
+                      <path d="M12.4 25.8L8.2 22.4L12.4 19" stroke="#A8EEFF" stroke-opacity="0.92" stroke-width="2.75"/>
+                    </g>
+                    <circle cx="16" cy="16" r="2.35" fill="url(#airbeam-orb)"/>
                   </svg>
                 </div>
                 <span class="brand-title" data-i18n="brand">LAN Transfer</span>
@@ -91,6 +118,42 @@ enum PhonePageAssets {
               </div>
               <button type="button" class="secondary-btn retry-btn" id="retryBtn"></button>
             </div>
+
+            <section class="card send-card" id="sendCard" hidden>
+              <div class="card-header send-header">
+                <div class="card-heading">
+                  <h2 id="sendTitle">Send to Mac</h2>
+                  <p class="card-summary" id="sendSubtitle">Send files, photos, or text straight to your Mac.</p>
+                </div>
+                <span class="drop-hint-pill" id="dropHintPill"></span>
+              </div>
+              <div class="send-body">
+                <textarea class="composer-input" id="sendTextInput" rows="2" autocomplete="off" spellcheck="false"></textarea>
+                <div class="send-actions">
+                  <div class="send-actions-left">
+                    <input type="file" id="uploadFileInput" multiple hidden>
+                    <button type="button" class="secondary-btn upload-trigger-btn" id="pickFilesBtn">
+                      <span class="btn-icon" id="uploadFilesIcon" aria-hidden="true"></span>
+                      <span id="pickFilesLabel">Send files</span>
+                    </button>
+                  </div>
+                  <div class="send-actions-right">
+                    <span class="char-counter" id="sendTextCounter" hidden></span>
+                    <button type="button" class="batch-btn primary send-text-btn" id="sendTextBtn" disabled>
+                      <span class="btn-icon" id="sendTextIcon" aria-hidden="true"></span>
+                      <span id="sendTextLabel">Send text</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="upload-queue" id="uploadQueue" hidden>
+                  <div class="upload-queue-header">
+                    <span class="upload-queue-title" id="uploadQueueTitle"></span>
+                    <button type="button" class="queue-clear-btn" id="clearCompletedUploadsBtn" hidden></button>
+                  </div>
+                  <div class="upload-queue-list" id="uploadQueueList" role="list"></div>
+                </div>
+              </div>
+            </section>
 
             <div class="controls-bar" id="controlsBar" hidden>
               <nav class="segmented-control" id="filterBar" aria-label="Filter content" hidden>
@@ -329,7 +392,7 @@ enum PhonePageAssets {
       }
     }
 
-    button, a, input {
+    button, a, input, textarea {
       font: inherit;
       color: inherit;
       -webkit-tap-highlight-color: transparent;
@@ -339,7 +402,7 @@ enum PhonePageAssets {
       cursor: pointer;
     }
 
-    button:focus-visible, a:focus-visible, input:focus-visible {
+    button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
@@ -795,6 +858,248 @@ enum PhonePageAssets {
       vertical-align: middle;
     }
 
+    .source-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 650;
+      color: var(--signal-ink);
+      background: var(--signal-soft);
+      vertical-align: middle;
+    }
+
+    .send-card {
+      transition: border-color var(--ease), box-shadow var(--ease), background-color var(--ease);
+    }
+
+    .send-card.is-dragover {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .drop-hint-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-elevated);
+      color: var(--ink-tertiary);
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .send-body {
+      padding: 14px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .composer-input {
+      width: 100%;
+      min-height: 62px;
+      max-height: 180px;
+      padding: 11px 13px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--surface-elevated);
+      color: var(--ink);
+      font-size: 15px;
+      line-height: 1.45;
+      resize: vertical;
+      transition: border-color var(--ease), background-color var(--ease);
+    }
+
+    .composer-input:focus {
+      background: var(--surface);
+      border-color: var(--accent);
+    }
+
+    .composer-input::placeholder {
+      color: var(--ink-tertiary);
+    }
+
+    .composer-input.is-over-limit {
+      border-color: var(--danger);
+    }
+
+    .send-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .send-actions-left, .send-actions-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .char-counter {
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-tertiary);
+    }
+
+    .char-counter.is-warn {
+      color: var(--warning);
+    }
+
+    .char-counter.is-over {
+      color: var(--danger);
+    }
+
+    .batch-btn:disabled, .secondary-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .upload-queue {
+      margin-top: 2px;
+      padding-top: 12px;
+      border-top: 1px solid var(--divider);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .upload-queue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upload-queue-title {
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .queue-clear-btn {
+      min-height: 32px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--accent-on-soft);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .queue-clear-btn:hover {
+      background: var(--accent-soft);
+    }
+
+    .upload-queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .upload-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-elevated);
+    }
+
+    .upload-row.is-done {
+      border-color: color-mix(in srgb, var(--signal) 40%, var(--border));
+      background: var(--signal-soft);
+    }
+
+    .upload-row.is-error {
+      border-color: var(--danger-border);
+      background: var(--danger-soft);
+    }
+
+    .upload-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .upload-row-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .upload-row-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .upload-row-status {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 1px;
+    }
+
+    .upload-row.is-done .upload-row-status {
+      color: var(--signal-ink);
+    }
+
+    .upload-row.is-error .upload-row-status {
+      color: var(--danger);
+    }
+
+    .upload-row-action {
+      min-height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    .upload-row-action:hover {
+      border-color: var(--accent);
+      color: var(--accent-on-soft);
+    }
+
+    .upload-bar {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--border) 80%, transparent);
+      overflow: hidden;
+    }
+
+    .upload-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 120ms linear;
+    }
+
+    .upload-row.is-done .upload-bar-fill {
+      background: var(--signal);
+    }
+
+    .upload-row.is-error .upload-bar-fill {
+      background: var(--danger);
+    }
+
     .item-row.file-row {
       grid-template-columns: 48px minmax(0, 1fr) 44px;
       align-items: center;
@@ -1158,8 +1463,20 @@ enum PhonePageAssets {
         padding: 13px 14px;
       }
 
-      .tap-hint {
+      .tap-hint, .drop-hint-pill {
         display: none;
+      }
+
+      .send-body {
+        padding: 12px 14px 14px;
+      }
+
+      .send-actions-left, .send-actions-right {
+        flex: 1 1 auto;
+      }
+
+      .send-actions-right {
+        justify-content: flex-end;
       }
     }
 
@@ -1201,6 +1518,15 @@ enum PhonePageAssets {
           ['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }],
           ['polyline', { points: '7 10 12 15 17 10' }],
           ['line', { x1: '12', x2: '12', y1: '15', y2: '3' }]
+        ],
+        upload: [
+          ['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }],
+          ['polyline', { points: '17 8 12 3 7 8' }],
+          ['line', { x1: '12', x2: '12', y1: '3', y2: '15' }]
+        ],
+        send: [
+          ['path', { d: 'm22 2-7 20-4-9-9-4Z' }],
+          ['path', { d: 'M22 2 11 13' }]
         ],
         search: [
           ['circle', { cx: '11', cy: '11', r: '8' }],
@@ -1295,7 +1621,33 @@ enum PhonePageAssets {
           brand: 'LAN Transfer',
           direct: 'Direct on LAN',
           ready: 'Ready on your phone',
-          subtitle: 'Tap text to copy or download files over Wi-Fi.',
+          subtitle: 'Copy text, download files, or send items back to your Mac over Wi-Fi.',
+          sendTitle: 'Send to Mac',
+          sendSubtitle: 'Choose files or photos, or type text to send straight to your Mac.',
+          dropHint: 'Drag files here',
+          sendTextPlaceholder: 'Type or paste text to send to Mac...',
+          pickFiles: 'Send files',
+          sendText: 'Send text',
+          sendingText: 'Sending...',
+          uploadQueueTitle: 'Uploads ({done}/{total})',
+          clearCompleted: 'Clear done',
+          uploadQueued: 'Queued',
+          uploadUploading: 'Uploading {pct}%',
+          uploadDone: 'Sent to Mac',
+          uploadCanceled: 'Canceled',
+          uploadCancel: 'Cancel',
+          uploadRetry: 'Retry',
+          uploadTooLarge: 'Exceeds max size ({max})',
+          uploadNoSpace: 'Mac disk space is too low',
+          uploadTimeout: 'Upload timed out',
+          uploadFailed: 'Upload failed',
+          textSent: 'Sent text to Mac',
+          textEmptyError: 'Enter some text first.',
+          textTooLongError: 'Text exceeds {max} characters.',
+          textSendFailed: 'Could not send text to Mac.',
+          filesSentOne: 'Sent 1 file to Mac',
+          filesSentMany: 'Sent {n} files to Mac',
+          fromPhone: 'Phone',
           filterAll: 'All',
           filterText: 'Text',
           filterFiles: 'Files',
@@ -1323,7 +1675,7 @@ enum PhonePageAssets {
           chars: 'chars',
           pinned: 'Pinned',
           emptyTitle: 'Nothing shared yet',
-          emptyHint: 'Drop files or paste text on your Mac, then tap Refresh.',
+          emptyHint: 'Drop files on your Mac, or send files and text from above.',
           privacy: 'Only people on this local network with this link can view its contents.',
           copied: 'Copied to clipboard',
           copyFailed: 'Copy failed. Select the text and copy manually.',
@@ -1335,7 +1687,33 @@ enum PhonePageAssets {
           brand: '邻传',
           direct: '局域网直连',
           ready: '内容已准备好',
-          subtitle: '轻触文本即可复制，点击图片预览或下载文件。',
+          subtitle: '轻触文本复制、下载电脑文件，或直接发送文件与文本到 Mac。',
+          sendTitle: '发送到 Mac',
+          sendSubtitle: '选择手机文件/照片，或输入文字直接发回电脑。',
+          dropHint: '支持拖拽文件上传',
+          sendTextPlaceholder: '输入或粘贴要发给 Mac 的文字...',
+          pickFiles: '选择文件 / 照片',
+          sendText: '发送文本',
+          sendingText: '发送中...',
+          uploadQueueTitle: '上传队列（{done}/{total}）',
+          clearCompleted: '清除已完成',
+          uploadQueued: '等待上传',
+          uploadUploading: '上传中 {pct}%',
+          uploadDone: '已发送到 Mac',
+          uploadCanceled: '已取消',
+          uploadCancel: '取消',
+          uploadRetry: '重试',
+          uploadTooLarge: '超出单文件上限（{max}）',
+          uploadNoSpace: 'Mac 磁盘可用空间不足',
+          uploadTimeout: '上传超时，请重试',
+          uploadFailed: '上传失败',
+          textSent: '文本已发送到 Mac',
+          textEmptyError: '请先输入要发送的文本。',
+          textTooLongError: '文本超出 {max} 字符上限。',
+          textSendFailed: '发送失败，请确认与 Mac 在同一 Wi-Fi 下。',
+          filesSentOne: '已发送 1 个文件到 Mac',
+          filesSentMany: '已发送 {n} 个文件到 Mac',
+          fromPhone: '手机',
           filterAll: '全部',
           filterText: '文本',
           filterFiles: '文件',
@@ -1363,7 +1741,7 @@ enum PhonePageAssets {
           chars: '字符',
           pinned: '置顶',
           emptyTitle: '暂无共享内容',
-          emptyHint: '在 Mac 上拖入文件或粘贴文本后，点击刷新即可查看。',
+          emptyHint: '在 Mac 上拖入文件，或直接在上方发送文件与文字到 Mac。',
           privacy: '仅同一局域网内持有此链接的设备可查看内容。',
           copied: '已复制到剪贴板',
           copyFailed: '复制失败，请长按文本手动复制。',
@@ -1485,14 +1863,20 @@ enum PhonePageAssets {
       }
 
       const $ = (id) => document.getElementById(id);
-      let state = JSON.parse($('shared-data').textContent || '{"hostName":"","apiStatePath":"","files":[],"texts":[]}');
+      let state = JSON.parse($('shared-data').textContent || '{"hostName":"","apiStatePath":"","apiUploadTextPath":"","apiUploadFilePath":"","maxUploadBytes":2147483648,"maxTextLength":20000,"files":[],"texts":[]}');
       let lang = resolveInitialLanguage();
       let activeFilter = 'all';
       let searchQuery = '';
       let isRefreshing = false;
+      let isSendingText = false;
       let loadError = false;
+      let lastSyncAt = Date.now();
       const expandedTextIds = new Set();
       const copiedTimers = new Map();
+      const uploadTasks = [];
+      let activeUploadTask = null;
+      let nextUploadTaskId = 1;
+      let queueAutoHideTimer = null;
       let toastTimer = null;
 
       const t = (key) => COPY[lang][key] || COPY.en[key] || key;
@@ -1554,6 +1938,340 @@ enum PhonePageAssets {
         $('downloadAllIcon').replaceChildren(createIcon('download', 16));
         $('lightboxDownloadIcon').replaceChildren(createIcon('download', 16));
         $('lightboxCloseIcon').replaceChildren(createIcon('close', 18));
+        $('uploadFilesIcon').replaceChildren(createIcon('upload', 16));
+        $('sendTextIcon').replaceChildren(createIcon('send', 15));
+      }
+
+      function maxTextLimit() {
+        return Number(state.maxTextLength) || 20000;
+      }
+
+      function maxUploadLimit() {
+        return Number(state.maxUploadBytes) || (2 * 1024 * 1024 * 1024);
+      }
+
+      function applyFreshState(fresh) {
+        if (!fresh || !Array.isArray(fresh.files) || !Array.isArray(fresh.texts)) return;
+        state = {
+          hostName: fresh.hostName ?? state.hostName,
+          apiStatePath: fresh.apiStatePath || state.apiStatePath,
+          apiUploadTextPath: fresh.apiUploadTextPath ?? state.apiUploadTextPath,
+          apiUploadFilePath: fresh.apiUploadFilePath ?? state.apiUploadFilePath,
+          maxUploadBytes: fresh.maxUploadBytes ?? state.maxUploadBytes,
+          maxTextLength: fresh.maxTextLength ?? state.maxTextLength,
+          files: fresh.files,
+          texts: fresh.texts
+        };
+        lastSyncAt = Date.now();
+      }
+
+      function updateSendComposerControls() {
+        const input = $('sendTextInput');
+        const btn = $('sendTextBtn');
+        const counter = $('sendTextCounter');
+        const value = input.value || '';
+        const trimmed = value.trim();
+        const limit = maxTextLimit();
+        const len = value.length;
+
+        input.classList.toggle('is-over-limit', len > limit);
+        counter.hidden = len === 0;
+        if (len > 0) {
+          counter.textContent = `${len.toLocaleString()} / ${limit.toLocaleString()}`;
+          counter.classList.toggle('is-over', len > limit);
+          counter.classList.toggle('is-warn', len <= limit && len >= Math.floor(limit * 0.85));
+        }
+        btn.disabled = isSendingText || trimmed.length === 0 || len > limit || !state.apiUploadTextPath;
+        $('sendTextLabel').textContent = isSendingText ? t('sendingText') : t('sendText');
+      }
+
+      function uploadStatusText(task) {
+        if (task.status === 'queued') return t('uploadQueued');
+        if (task.status === 'uploading') return t('uploadUploading').replace('{pct}', String(task.progress));
+        if (task.status === 'done') return t('uploadDone');
+        if (task.status === 'canceled') return t('uploadCanceled');
+        return task.errorMessage || t('uploadFailed');
+      }
+
+      function renderUploadQueue() {
+        const queueEl = $('uploadQueue');
+        const listEl = $('uploadQueueList');
+        if (uploadTasks.length === 0) {
+          queueEl.hidden = true;
+          listEl.replaceChildren();
+          return;
+        }
+        queueEl.hidden = false;
+        const doneCount = uploadTasks.filter((task) => task.status === 'done').length;
+        $('uploadQueueTitle').textContent = t('uploadQueueTitle')
+          .replace('{done}', String(doneCount))
+          .replace('{total}', String(uploadTasks.length));
+
+        const hasClearable = uploadTasks.some((task) => task.status !== 'queued' && task.status !== 'uploading');
+        const clearBtn = $('clearCompletedUploadsBtn');
+        clearBtn.hidden = !hasClearable;
+        clearBtn.textContent = t('clearCompleted');
+
+        listEl.replaceChildren();
+        for (const task of uploadTasks) {
+          const row = document.createElement('div');
+          row.className = 'upload-row'
+            + (task.status === 'done' ? ' is-done' : '')
+            + (task.status === 'error' ? ' is-error' : '');
+          row.dataset.taskId = String(task.id);
+          row.setAttribute('role', 'listitem');
+
+          const top = document.createElement('div');
+          top.className = 'upload-row-top';
+
+          const meta = document.createElement('div');
+          meta.className = 'upload-row-meta';
+
+          const nameEl = document.createElement('div');
+          nameEl.className = 'upload-row-name';
+          nameEl.textContent = task.file.name || 'upload';
+
+          const statusEl = document.createElement('div');
+          statusEl.className = 'upload-row-status';
+          statusEl.textContent = `${formatBytes(task.file.size)} · ${uploadStatusText(task)}`;
+
+          meta.append(nameEl, statusEl);
+          top.appendChild(meta);
+
+          if (task.status === 'queued' || task.status === 'uploading') {
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'upload-row-action';
+            cancelBtn.textContent = t('uploadCancel');
+            cancelBtn.addEventListener('click', () => cancelUploadTask(task.id));
+            top.appendChild(cancelBtn);
+          } else if (task.status === 'error' || task.status === 'canceled') {
+            const retryBtn = document.createElement('button');
+            retryBtn.type = 'button';
+            retryBtn.className = 'upload-row-action';
+            retryBtn.textContent = t('uploadRetry');
+            retryBtn.addEventListener('click', () => retryUploadTask(task.id));
+            top.appendChild(retryBtn);
+          }
+
+          const bar = document.createElement('div');
+          bar.className = 'upload-bar';
+          const fill = document.createElement('div');
+          fill.className = 'upload-bar-fill';
+          const pct = task.status === 'done' ? 100 : task.progress;
+          fill.style.width = `${pct}%`;
+          bar.appendChild(fill);
+
+          row.append(top, bar);
+          listEl.appendChild(row);
+        }
+      }
+
+      function updateSingleUploadProgressDOM(task) {
+        const row = $('uploadQueueList').querySelector(`[data-task-id="${task.id}"]`);
+        if (!row) return;
+        const statusEl = row.querySelector('.upload-row-status');
+        const fillEl = row.querySelector('.upload-bar-fill');
+        if (statusEl) statusEl.textContent = `${formatBytes(task.file.size)} · ${uploadStatusText(task)}`;
+        if (fillEl) fillEl.style.width = `${task.progress}%`;
+      }
+
+      function mapUploadErrorCode(code, status) {
+        if (code === 'file_too_large' || status === 413) {
+          return t('uploadTooLarge').replace('{max}', formatBytes(maxUploadLimit()));
+        }
+        if (code === 'insufficient_storage' || status === 507) {
+          return t('uploadNoSpace');
+        }
+        if (code === 'upload_timeout' || status === 408) {
+          return t('uploadTimeout');
+        }
+        return t('uploadFailed');
+      }
+
+      function cancelUploadTask(taskId) {
+        const task = uploadTasks.find((item) => item.id === taskId);
+        if (!task) return;
+        if (task.status === 'queued') {
+          task.status = 'canceled';
+          task.progress = 0;
+          renderUploadQueue();
+        } else if (task.status === 'uploading' && task.xhr) {
+          task.status = 'canceled';
+          task.xhr.abort();
+        }
+      }
+
+      function retryUploadTask(taskId) {
+        const task = uploadTasks.find((item) => item.id === taskId);
+        if (!task) return;
+        if (task.file.size > maxUploadLimit()) {
+          task.status = 'error';
+          task.errorMessage = t('uploadTooLarge').replace('{max}', formatBytes(maxUploadLimit()));
+          renderUploadQueue();
+          return;
+        }
+        clearTimeout(queueAutoHideTimer);
+        task.status = 'queued';
+        task.progress = 0;
+        task.errorMessage = '';
+        renderUploadQueue();
+        processUploadQueue();
+      }
+
+      function enqueueFilesForUpload(fileList) {
+        if (!state.apiUploadFilePath || !fileList || fileList.length === 0) return;
+        clearTimeout(queueAutoHideTimer);
+        const limit = maxUploadLimit();
+        for (const file of Array.from(fileList)) {
+          const tooLarge = file.size > limit;
+          uploadTasks.push({
+            id: nextUploadTaskId++,
+            file,
+            status: tooLarge ? 'error' : 'queued',
+            progress: 0,
+            errorMessage: tooLarge ? t('uploadTooLarge').replace('{max}', formatBytes(limit)) : '',
+            xhr: null
+          });
+        }
+        renderUploadQueue();
+        processUploadQueue();
+      }
+
+      function processUploadQueue() {
+        if (activeUploadTask) return;
+        const nextTask = uploadTasks.find((task) => task.status === 'queued');
+        if (!nextTask) {
+          const allDone = uploadTasks.length > 0 && uploadTasks.every((task) => task.status === 'done');
+          if (allDone) {
+            const count = uploadTasks.length;
+            showToast(count === 1 ? t('filesSentOne') : t('filesSentMany').replace('{n}', String(count)));
+            clearTimeout(queueAutoHideTimer);
+            queueAutoHideTimer = setTimeout(() => {
+              if (!activeUploadTask && uploadTasks.every((task) => task.status === 'done')) {
+                uploadTasks.length = 0;
+                renderUploadQueue();
+              }
+            }, 3500);
+          }
+          return;
+        }
+
+        activeUploadTask = nextTask;
+        nextTask.status = 'uploading';
+        nextTask.progress = 0;
+        renderUploadQueue();
+
+        const xhr = new XMLHttpRequest();
+        nextTask.xhr = xhr;
+        xhr.open('POST', state.apiUploadFilePath);
+        xhr.setRequestHeader('X-File-Name', encodeURIComponent(nextTask.file.name || 'upload'));
+        xhr.setRequestHeader('Content-Type', nextTask.file.type || 'application/octet-stream');
+
+        xhr.upload.addEventListener('progress', (event) => {
+          if (event.lengthComputable && event.total > 0) {
+            nextTask.progress = Math.min(99, Math.round((event.loaded / event.total) * 100));
+            updateSingleUploadProgressDOM(nextTask);
+          }
+        });
+
+        const finalize = () => {
+          nextTask.xhr = null;
+          activeUploadTask = null;
+          renderUploadQueue();
+          processUploadQueue();
+        };
+
+        xhr.addEventListener('load', () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            nextTask.status = 'done';
+            nextTask.progress = 100;
+            try {
+              const payload = JSON.parse(xhr.responseText || '{}');
+              if (payload && payload.state) {
+                applyFreshState(payload.state);
+                render();
+              } else {
+                refreshState(true);
+              }
+            } catch {
+              refreshState(true);
+            }
+          } else {
+            let code = '';
+            try {
+              const errBody = JSON.parse(xhr.responseText || '{}');
+              code = errBody.error || '';
+            } catch {}
+            nextTask.status = 'error';
+            nextTask.errorMessage = mapUploadErrorCode(code, xhr.status);
+          }
+          finalize();
+        });
+
+        xhr.addEventListener('error', () => {
+          nextTask.status = 'error';
+          nextTask.errorMessage = t('uploadFailed');
+          finalize();
+        });
+
+        xhr.addEventListener('abort', () => {
+          nextTask.status = 'canceled';
+          nextTask.progress = 0;
+          finalize();
+        });
+
+        xhr.send(nextTask.file);
+      }
+
+      async function sendTextToMac() {
+        if (isSendingText || !state.apiUploadTextPath) return;
+        const input = $('sendTextInput');
+        const rawText = input.value || '';
+        if (!rawText.trim()) {
+          showToast(t('textEmptyError'));
+          return;
+        }
+        if (rawText.length > maxTextLimit()) {
+          showToast(t('textTooLongError').replace('{max}', maxTextLimit().toLocaleString()));
+          return;
+        }
+        isSendingText = true;
+        updateSendComposerControls();
+        try {
+          const response = await fetch(state.apiUploadTextPath, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: rawText })
+          });
+          if (!response.ok) {
+            let code = '';
+            try {
+              const errPayload = await response.json();
+              code = errPayload.error || '';
+            } catch {}
+            if (code === 'empty_text') {
+              showToast(t('textEmptyError'));
+            } else if (code === 'text_too_long' || response.status === 413) {
+              showToast(t('textTooLongError').replace('{max}', maxTextLimit().toLocaleString()));
+            } else {
+              showToast(t('textSendFailed'));
+            }
+            return;
+          }
+          const payload = await response.json();
+          input.value = '';
+          if (payload && payload.state) {
+            applyFreshState(payload.state);
+          }
+          showToast(t('textSent'));
+          render();
+        } catch {
+          showToast(t('textSendFailed'));
+        } finally {
+          isSendingText = false;
+          updateSendComposerControls();
+        }
       }
 
       function renderTexts(items) {
@@ -1622,6 +2340,12 @@ enum PhonePageAssets {
             badge.className = 'pin-badge';
             badge.textContent = t('pinned');
             meta.appendChild(badge);
+          }
+          if (item.source === 'phone') {
+            const sourceBadge = document.createElement('span');
+            sourceBadge.className = 'source-badge';
+            sourceBadge.textContent = t('fromPhone');
+            meta.appendChild(sourceBadge);
           }
           const formattedDate = formatDate(item.createdAt, lang);
           meta.appendChild(document.createTextNode(`${item.text.length.toLocaleString()} ${t('chars')}${formattedDate ? ' · ' + formattedDate : ''}`));
@@ -1717,6 +2441,12 @@ enum PhonePageAssets {
             badge.textContent = t('pinned');
             meta.appendChild(badge);
           }
+          if (file.source === 'phone') {
+            const sourceBadge = document.createElement('span');
+            sourceBadge.className = 'source-badge';
+            sourceBadge.textContent = t('fromPhone');
+            meta.appendChild(sourceBadge);
+          }
           const formattedDate = formatDate(file.createdAt, lang);
           meta.appendChild(document.createTextNode(`${formatBytes(file.size)}${formattedDate ? ' · ' + formattedDate : ''}`));
           content.append(name, meta);
@@ -1782,6 +2512,19 @@ enum PhonePageAssets {
         $('errorBanner').hidden = !loadError;
         $('errorText').textContent = t('refreshFailed');
         $('retryBtn').textContent = t('retry');
+
+        const canUpload = Boolean(state.apiUploadFilePath || state.apiUploadTextPath);
+        $('sendCard').hidden = !canUpload;
+        if (canUpload) {
+          $('sendTitle').textContent = t('sendTitle');
+          $('sendSubtitle').textContent = t('sendSubtitle');
+          $('dropHintPill').textContent = t('dropHint');
+          $('sendTextInput').placeholder = t('sendTextPlaceholder');
+          $('pickFilesLabel').textContent = t('pickFiles');
+          $('pickFilesBtn').hidden = !state.apiUploadFilePath;
+          updateSendComposerControls();
+          renderUploadQueue();
+        }
 
         const showSearch = totalCount >= 5 || needle.length > 0;
         $('controlsBar').hidden = !hasBoth && !showSearch;
@@ -1853,14 +2596,7 @@ enum PhonePageAssets {
           const response = await fetch(state.apiStatePath, { cache: 'no-store' });
           if (!response.ok) throw new Error('http-error');
           const fresh = await response.json();
-          if (fresh && Array.isArray(fresh.files) && Array.isArray(fresh.texts)) {
-            state = {
-              hostName: fresh.hostName ?? state.hostName,
-              apiStatePath: fresh.apiStatePath || state.apiStatePath,
-              files: fresh.files,
-              texts: fresh.texts
-            };
-          }
+          applyFreshState(fresh);
           if (!silent) showToast(t('refreshed'));
         } catch {
           loadError = true;
@@ -1912,6 +2648,65 @@ enum PhonePageAssets {
       $('refreshBtn').addEventListener('click', () => refreshState(false));
       $('retryBtn').addEventListener('click', () => refreshState(false));
       $('emptyRefreshBtn').addEventListener('click', () => refreshState(false));
+
+      $('sendTextInput').addEventListener('input', updateSendComposerControls);
+      $('sendTextInput').addEventListener('keydown', (event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+          event.preventDefault();
+          sendTextToMac();
+        }
+      });
+      $('sendTextBtn').addEventListener('click', sendTextToMac);
+
+      $('pickFilesBtn').addEventListener('click', () => {
+        $('uploadFileInput').click();
+      });
+      $('uploadFileInput').addEventListener('change', (event) => {
+        const files = event.target.files;
+        if (files && files.length > 0) {
+          enqueueFilesForUpload(files);
+        }
+        event.target.value = '';
+      });
+      $('clearCompletedUploadsBtn').addEventListener('click', () => {
+        for (let i = uploadTasks.length - 1; i >= 0; i -= 1) {
+          if (uploadTasks[i].status !== 'queued' && uploadTasks[i].status !== 'uploading') {
+            uploadTasks.splice(i, 1);
+          }
+        }
+        renderUploadQueue();
+      });
+
+      const sendCardEl = $('sendCard');
+      let dragDepth = 0;
+      sendCardEl.addEventListener('dragenter', (event) => {
+        if (!state.apiUploadFilePath) return;
+        event.preventDefault();
+        dragDepth += 1;
+        sendCardEl.classList.add('is-dragover');
+      });
+      sendCardEl.addEventListener('dragover', (event) => {
+        if (!state.apiUploadFilePath) return;
+        event.preventDefault();
+      });
+      sendCardEl.addEventListener('dragleave', () => {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) sendCardEl.classList.remove('is-dragover');
+      });
+      sendCardEl.addEventListener('drop', (event) => {
+        event.preventDefault();
+        dragDepth = 0;
+        sendCardEl.classList.remove('is-dragover');
+        if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+          enqueueFilesForUpload(event.dataTransfer.files);
+        }
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && !activeUploadTask && Date.now() - lastSyncAt > 2500) {
+          refreshState(true);
+        }
+      });
 
       $('lightboxBackdrop').addEventListener('click', closeLightbox);
       $('lightboxClose').addEventListener('click', closeLightbox);

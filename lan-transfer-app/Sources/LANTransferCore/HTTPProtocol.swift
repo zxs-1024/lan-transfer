@@ -33,11 +33,11 @@ public struct HTTPRequest: Sendable, Equatable {
     }
 
     public static func parse(_ data: Data) throws -> HTTPRequest {
-        guard let text = String(data: data, encoding: .utf8),
-              let headerEnd = text.range(of: "\r\n\r\n") else {
+        let delimiter = Data("\r\n\r\n".utf8)
+        guard let headerEnd = data.range(of: delimiter),
+              let headerSection = String(data: data[..<headerEnd.lowerBound], encoding: .utf8) else {
             throw HTTPError.invalidRequest
         }
-        let headerSection = text[..<headerEnd.lowerBound]
         let lines = headerSection.components(separatedBy: "\r\n")
         guard let firstLine = lines.first, !firstLine.isEmpty else {
             throw HTTPError.invalidRequest
@@ -70,6 +70,22 @@ public struct HTTPRequest: Sendable, Equatable {
         }
         return HTTPRequest(method: method, rawTarget: rawTarget, path: path, query: query, headers: headers)
     }
+
+    public static func splitHeaderAndInitialBody(_ data: Data) -> (headerData: Data, initialBody: Data)? {
+        let delimiter = Data("\r\n\r\n".utf8)
+        guard let range = data.range(of: delimiter) else { return nil }
+        return (Data(data[..<range.upperBound]), Data(data[range.upperBound...]))
+    }
+
+    public var contentLength: Int64? {
+        guard let raw = headers["content-length"]?.trimmingCharacters(in: .whitespaces),
+              !raw.isEmpty,
+              let value = Int64(raw),
+              value >= 0 else {
+            return nil
+        }
+        return value
+    }
 }
 
 public enum HTTPError: Error, Equatable, Sendable {
@@ -80,11 +96,19 @@ public enum HTTPStatus {
     public static func reason(_ status: Int) -> String {
         switch status {
         case 200: "OK"
+        case 201: "Created"
         case 206: "Partial Content"
         case 400: "Bad Request"
+        case 403: "Forbidden"
         case 404: "Not Found"
         case 405: "Method Not Allowed"
+        case 408: "Request Timeout"
+        case 411: "Length Required"
+        case 413: "Payload Too Large"
+        case 415: "Unsupported Media Type"
         case 416: "Range Not Satisfiable"
+        case 422: "Unprocessable Entity"
+        case 507: "Insufficient Storage"
         default: "Internal Server Error"
         }
     }

@@ -19,6 +19,7 @@ enum WorkbenchTab: String, CaseIterable, Identifiable {
 }
 
 struct MonitorWorkbenchView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var model: AppModel
     @ObservedObject var monitor: SystemMonitorService
 
@@ -47,62 +48,36 @@ struct MonitorWorkbenchView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(.horizontal, 14)
-        .padding(.top, 18)
+        .padding(.top, 11)
         .padding(.bottom, 14)
         .frame(maxHeight: .infinity, alignment: .topLeading)
-        .background(BrandTheme.surfaceElevated)
-        .animation(.easeOut(duration: 0.15), value: model.workbenchTab)
+        .background(NativeSidebarMaterial(material: .sidebar, blendingMode: .behindWindow))
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: model.workbenchTab)
     }
 
-    // MARK: - Top Tab Bar & Collapse Control
+    // MARK: - Top Tab Bar
 
     private var workbenchHeader: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 2) {
-                ForEach(WorkbenchTab.allCases) { tab in
-                    let isSelected = model.workbenchTab == tab
-                    Button {
+        HStack(spacing: 2) {
+            ForEach(WorkbenchTab.allCases) { tab in
+                WorkbenchTabButton(
+                    title: model.t(tab.localizedKey),
+                    isSelected: model.workbenchTab == tab,
+                    highlightColor: tabHighlightColor(for: tab)
+                ) {
+                    if reduceMotion {
+                        model.workbenchTab = tab
+                    } else {
                         withAnimation(.easeOut(duration: 0.15)) {
                             model.workbenchTab = tab
                         }
-                    } label: {
-                        Text(model.t(tab.localizedKey))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(isSelected ? BrandTheme.onAccent : BrandTheme.textSecondary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 24)
-                            .background(
-                                isSelected ? tabHighlightColor(for: tab) : .clear,
-                                in: Capsule()
-                            )
-                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
                 }
             }
-            .padding(3)
-            .frame(height: 30)
-            .background(BrandTheme.surface, in: Capsule())
-            .overlay(Capsule().stroke(BrandTheme.border, lineWidth: 1))
-
-            Button {
-                withAnimation(.easeOut(duration: 0.18)) {
-                    model.isMonitorPanelOpen = false
-                }
-            } label: {
-                Image(systemName: "sidebar.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(BrandTheme.textSecondary)
-                    .frame(width: 28, height: 28)
-                    .background(BrandTheme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .stroke(BrandTheme.border, lineWidth: 1)
-                    )
-            }
-            .buttonStyle(.plain)
-            .help(model.t(.hideWorkbench))
         }
+        .padding(3)
+        .frame(height: 28)
+        .background(BrandTheme.controlFill, in: Capsule())
     }
 
     private func tabHighlightColor(for tab: WorkbenchTab) -> Color {
@@ -144,7 +119,7 @@ struct MonitorWorkbenchView: View {
             ? BrandTheme.danger
             : (cpu.totalPercent >= 70 ? BrandTheme.warning : BrandTheme.textPrimary)
 
-        return SurfaceCard(padding: 11) {
+        return SurfaceCard(padding: 11, translucent: true) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     metricBadgeIcon("cpu", tint: BrandTheme.accent)
@@ -179,7 +154,7 @@ struct MonitorWorkbenchView: View {
             return (BrandTheme.textSecondary, BrandTheme.surfaceElevated, BrandTheme.border)
         }()
 
-        return SurfaceCard(padding: 11) {
+        return SurfaceCard(padding: 11, translucent: true) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     metricBadgeIcon("memorychip", tint: BrandTheme.accent)
@@ -214,7 +189,7 @@ struct MonitorWorkbenchView: View {
     }
 
     private func storageCard(_ storage: StorageMetrics) -> some View {
-        SurfaceCard(padding: 11) {
+        SurfaceCard(padding: 11, translucent: true) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 8) {
                     metricBadgeIcon("internaldrive", tint: BrandTheme.accent)
@@ -231,14 +206,13 @@ struct MonitorWorkbenchView: View {
                     let ratio = min(1.0, max(0.0, storage.usedPercent / 100.0))
                     ZStack(alignment: .leading) {
                         Capsule()
-                            .fill(BrandTheme.surfaceElevated)
+                            .fill(BrandTheme.controlFill)
                         Capsule()
                             .fill(storage.usedPercent >= 90 ? BrandTheme.danger : BrandTheme.accent)
                             .frame(width: max(4, proxy.size.width * ratio))
                     }
-                    .overlay(Capsule().stroke(BrandTheme.border, lineWidth: 1))
                 }
-                .frame(height: 8)
+                .frame(height: 7)
 
                 HStack {
                     Text("\(TelemetryFormatter.decimalStorage(storage.usedBytes)) / \(TelemetryFormatter.decimalStorage(storage.totalBytes))")
@@ -251,7 +225,7 @@ struct MonitorWorkbenchView: View {
     }
 
     private func batteryCard(_ battery: BatteryMetrics?) -> some View {
-        SurfaceCard(padding: 11) {
+        SurfaceCard(padding: 11, translucent: true) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     metricBadgeIcon(batterySymbol(battery), tint: battery?.powerSource == .charging ? BrandTheme.signal : BrandTheme.accent)
@@ -301,7 +275,7 @@ struct MonitorWorkbenchView: View {
 
     private func networkCard(_ net: NetworkMetrics) -> some View {
         let resolvedIP = net.localIP ?? model.activeAddress?.address
-        return SurfaceCard(padding: 11) {
+        return SurfaceCard(padding: 11, translucent: true) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     metricBadgeIcon(networkSymbol(net.connectionKind), tint: net.connectionKind == .disconnected ? BrandTheme.warning : BrandTheme.signal)
@@ -314,35 +288,14 @@ struct MonitorWorkbenchView: View {
                         .foregroundStyle(BrandTheme.textSecondary)
                 }
 
-                Button {
+                HoverIPCopyButton(
+                    label: model.t(.networkLocalIP),
+                    ipAddress: resolvedIP
+                ) {
                     if let resolvedIP {
                         model.copyLocalIP(resolvedIP)
                     }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(model.t(.networkLocalIP))
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(BrandTheme.textTertiary)
-                        Spacer(minLength: 4)
-                        Text(resolvedIP ?? "--")
-                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                            .foregroundStyle(BrandTheme.textPrimary)
-                        if resolvedIP != nil {
-                            Image(systemName: "doc.on.doc")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(BrandTheme.textTertiary)
-                        }
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(BrandTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .stroke(BrandTheme.border, lineWidth: 1)
-                    )
                 }
-                .buttonStyle(.plain)
-                .disabled(resolvedIP == nil)
 
                 HStack(spacing: 6) {
                     speedPill(
@@ -376,7 +329,7 @@ struct MonitorWorkbenchView: View {
     private func miniStatPill(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(BrandTheme.textTertiary)
                 .lineLimit(1)
             Text(value)
@@ -388,7 +341,7 @@ struct MonitorWorkbenchView: View {
         .padding(.horizontal, 7)
         .padding(.vertical, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(BrandTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .background(BrandTheme.controlFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 
     private func speedPill(arrow: String, color: Color, label: String, value: String) -> some View {
@@ -398,10 +351,10 @@ struct MonitorWorkbenchView: View {
                 .foregroundStyle(color)
             VStack(alignment: .leading, spacing: 1) {
                 Text(label)
-                    .font(.system(size: 9.5, weight: .medium))
+                    .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(BrandTheme.textTertiary)
                 Text(value)
-                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
                     .foregroundStyle(BrandTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
@@ -411,7 +364,7 @@ struct MonitorWorkbenchView: View {
         .padding(.horizontal, 7)
         .padding(.vertical, 5)
         .frame(maxWidth: .infinity)
-        .background(BrandTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .background(BrandTheme.controlFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 
     // MARK: - 2. 12 Chinese Zodiac Paper-Cut Gallery Tab
@@ -420,7 +373,7 @@ struct MonitorWorkbenchView: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 10) {
                 // Hero preview stage
-                SurfaceCard(padding: 11) {
+                SurfaceCard(padding: 11, translucent: true) {
                     VStack(spacing: 9) {
                         HStack(spacing: 10) {
                             ZStack {
@@ -544,7 +497,7 @@ struct MonitorWorkbenchView: View {
                 }
 
                 // Speed & Menu Bar Readout controls
-                SurfaceCard(padding: 10) {
+                SurfaceCard(padding: 10, translucent: true) {
                     VStack(alignment: .leading, spacing: 9) {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(model.t(.runnerSpeedTitle))
@@ -584,7 +537,7 @@ struct MonitorWorkbenchView: View {
         let meta = model.customRunnerMetadata
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 11) {
-                SurfaceCard(padding: 14) {
+                SurfaceCard(padding: 14, translucent: true) {
                     VStack(spacing: 10) {
                         if let meta {
                             AnimatedRunnerPreview(
@@ -635,7 +588,7 @@ struct MonitorWorkbenchView: View {
                 .buttonStyle(StudioButtonStyle(role: .primary, height: 32, cornerRadius: 8, horizontalPadding: 12, fullWidth: true))
 
                 if let meta {
-                    SurfaceCard(padding: 11) {
+                    SurfaceCard(padding: 11, translucent: true) {
                         VStack(alignment: .leading, spacing: 8) {
                             Toggle(
                                 model.t(.customRunnerTemplateToggle),
@@ -655,10 +608,6 @@ struct MonitorWorkbenchView: View {
                                     .padding(8)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(BrandTheme.warningSoft, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                            .stroke(BrandTheme.warningBorder, lineWidth: 1)
-                                    )
                             }
                         }
                     }
@@ -672,16 +621,8 @@ struct MonitorWorkbenchView: View {
                             Text(model.t(.customRunnerClear))
                                 .font(.caption.weight(.semibold))
                         }
-                        .foregroundStyle(BrandTheme.danger)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 30)
-                        .background(BrandTheme.dangerSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(BrandTheme.dangerBorder, lineWidth: 1)
-                        )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(StudioButtonStyle(role: .danger, height: 30, cornerRadius: 8, horizontalPadding: 12, fullWidth: true))
                 }
             }
             .padding(.bottom, 4)
@@ -852,12 +793,12 @@ private struct ZodiacRunnerTile: View {
             .padding(.vertical, 7)
             .padding(.horizontal, 4)
             .background(
-                selected ? accentColor.opacity(0.13) : (isHovered ? BrandTheme.surface : BrandTheme.surface.opacity(0.75)),
+                selected ? accentColor.opacity(0.14) : (isHovered ? BrandTheme.surfaceMaterialCard : BrandTheme.surfaceMaterialCard.opacity(0.70)),
                 in: RoundedRectangle(cornerRadius: 9, style: .continuous)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .stroke(selected ? accentColor : BrandTheme.border, lineWidth: selected ? 1.5 : 1)
+                    .stroke(selected ? accentColor : BrandTheme.borderSubtle, lineWidth: selected ? 1.5 : 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
@@ -866,7 +807,76 @@ private struct ZodiacRunnerTile: View {
     }
 }
 
+private struct WorkbenchTabButton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    let title: String
+    let isSelected: Bool
+    let highlightColor: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isSelected ? BrandTheme.onAccent : (isHovered ? BrandTheme.textPrimary : BrandTheme.textSecondary))
+                .frame(maxWidth: .infinity)
+                .frame(height: 22)
+                .background(
+                    isSelected ? highlightColor : (isHovered ? BrandTheme.controlHover : .clear),
+                    in: Capsule()
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
+    }
+}
+
+private struct HoverIPCopyButton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    let label: String
+    let ipAddress: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(label)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(BrandTheme.textTertiary)
+                Spacer(minLength: 4)
+                Text(ipAddress ?? "--")
+                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(BrandTheme.textPrimary)
+                if ipAddress != nil {
+                    Image(systemName: "doc.on.doc")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(isHovered ? BrandTheme.accent : BrandTheme.textTertiary)
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(
+                (isHovered && ipAddress != nil) ? BrandTheme.controlHover : BrandTheme.controlFill,
+                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(ipAddress == nil)
+        .onHover { isHovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
+    }
+}
+
 struct AnimatedRunnerPreview: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     let kind: RunnerKind
     let palette: RunnerPalette
     let customStore: CustomRunnerStore
@@ -876,7 +886,7 @@ struct AnimatedRunnerPreview: View {
     var body: some View {
         let _ = customRevision
         let frames = RunnerLibrary.frames(for: kind, palette: palette, customStore: customStore).frames
-        if frames.count <= 1 {
+        if frames.count <= 1 || reduceMotion {
             renderImage(frames.first ?? StatusBarIcon.templateImage())
         } else {
             TimelineView(.periodic(from: .now, by: 0.16)) { context in

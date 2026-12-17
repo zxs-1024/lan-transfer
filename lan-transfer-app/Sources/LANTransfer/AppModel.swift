@@ -13,6 +13,25 @@ enum StreamFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+struct ToastBanner: Equatable, Identifiable {
+    let id: UUID
+    let message: String
+    let actionTitle: String?
+    let isUndo: Bool
+
+    init(
+        id: UUID = UUID(),
+        message: String,
+        actionTitle: String? = nil,
+        isUndo: Bool = false
+    ) {
+        self.id = id
+        self.message = message
+        self.actionTitle = actionTitle
+        self.isUndo = isUndo
+    }
+}
+
 enum TransferItem: Identifiable, Equatable {
     case file(SharedFile)
     case text(SharedText)
@@ -104,6 +123,24 @@ final class AppModel: ObservableObject {
             syncMonitorSamplingMode()
         }
     }
+    @Published var isWindowPinned: Bool {
+        didSet {
+            UserDefaults.standard.set(isWindowPinned, forKey: "isWindowPinned")
+        }
+    }
+    @Published var dockVisibilityMode: DockVisibilityMode {
+        didSet {
+            UserDefaults.standard.set(dockVisibilityMode.rawValue, forKey: "dockVisibilityMode")
+        }
+    }
+    @Published var hotkeyConfig: GlobalHotkeyConfiguration {
+        didSet {
+            if let data = hotkeyConfig.encodedData() {
+                UserDefaults.standard.set(data, forKey: "globalHotkeyConfig")
+            }
+        }
+    }
+    @Published var hotkeyConflictActions: Set<GlobalHotkeyAction> = []
     @Published var workbenchTab: WorkbenchTab = .monitor {
         didSet { syncMonitorSamplingMode() }
     }
@@ -114,11 +151,13 @@ final class AppModel: ObservableObject {
     @Published private(set) var customRunnerRevision: Int = 0
     @Published var streamFilter: StreamFilter = .all
     @Published var searchQuery = ""
+    @Published var selectedItemKey: TransferItemKey?
     @Published var textDraft = ""
     @Published var isAddingText = false
     @Published var isAddingFiles = false
     @Published private(set) var copiedToken: String?
-    @Published var toast: String?
+    @Published private(set) var canUndoDeletion = false
+    @Published var toast: ToastBanner?
     @Published var alertTitle: String?
     @Published var alertMessage: String?
 
@@ -127,9 +166,20 @@ final class AppModel: ObservableObject {
     let monitor = SystemMonitorService()
     let customRunnerStore: CustomRunnerStore
     var onOpenSettings: (() -> Void)?
+    var onOpenZodiacGallery: (() -> Void)?
     var onImportCustomRunnerPanel: (() -> Void)?
     var onPresentNativeAlert: ((String, String) -> Bool)?
     var onMonitorPanelToggled: ((Bool) -> Void)?
+    var onQuickLookFile: ((SharedFile) -> Void)?
+    var onSyncQuickLook: (() -> Void)?
+    var onIncomingFromPhone: ((IncomingTransferItem) -> Void)?
+    var onClipboardSharedFeedback: ((Int) -> Void)?
+    var onHotkeyRecordingChanged: ((Bool) -> Void)?
+
+    private enum PendingDeletion {
+        case file(RemovedFileBackup)
+        case text(RemovedTextBackup)
+    }
 
     private let store: LocalStore
     private var server: LANServer?
@@ -137,6 +187,8 @@ final class AppModel: ObservableObject {
     private var cachedQRURL: String?
     private var toastTask: Task<Void, Never>?
     private var copiedTask: Task<Void, Never>?
+    private var undoExpiryTask: Task<Void, Never>?
+    private var pendingDeletion: PendingDeletion?
     private var isSyncingLaunchAtLogin = false
     private var hasPendingReorder = false
     private var stateMutationGeneration: UInt64 = 0
@@ -161,7 +213,10 @@ final class AppModel: ObservableObject {
         runnerPalette = RunnerPalette(rawValue: UserDefaults.standard.string(forKey: "runnerPalette") ?? "") ?? .paperCutRed
         runnerSpeedMode = RunnerSpeedMode(rawValue: UserDefaults.standard.string(forKey: "runnerSpeedMode") ?? "") ?? .cpuResponsive
         statusBarMetricStyle = StatusBarMetricStyle(rawValue: UserDefaults.standard.string(forKey: "statusBarMetricStyle") ?? "") ?? .none
-        isMonitorPanelOpen = UserDefaults.standard.object(forKey: "isMonitorPanelOpen") as? Bool ?? true
+        isMonitorPanelOpen = UserDefaults.standard.object(forKey: "isMonitorPanelOpen") as? Bool ?? false
+        isWindowPinned = UserDefaults.standard.object(forKey: "isWindowPinned") as? Bool ?? false
+        dockVisibilityMode = DockVisibilityMode.fromStoredRawValue(UserDefaults.standard.string(forKey: "dockVisibilityMode"))
+        hotkeyConfig = GlobalHotkeyConfiguration.decode(from: UserDefaults.standard.data(forKey: "globalHotkeyConfig"))
 
         isSyncingLaunchAtLogin = true
         launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -255,6 +310,20 @@ final class AppModel: ObservableObject {
         }
     }
 
+    var visibleFiles: [SharedFile] {
+        filteredItems.compactMap { item in
+            if case .file(let file) = item { return file }
+            return nil
+        }
+    }
+
+    var selectedFileID: UUID? {
+        if case .file(let id) = selectedItemKey {
+            return id
+        }
+        return nil
+    }
+
     var statusTone: StatusTone {
         switch serverState {
         case .starting: .warning
@@ -328,7 +397,11 @@ final class AppModel: ObservableObject {
             token = try paths.loadOrCreateToken()
             let loadedState = try await runSerializedStoreLoad()
             state = loadedState
-            let newServer = LANServer(store: store, token: token)
+            let newServer = LANServer(store: store, token: token) { [weak self] item in
+                Task { @MainActor [weak self] in
+                    self?.handleIncomingItemFromPhone(item)
+                }
+            }
             server?.stop()
             server = newServer
             let boundPort = try await newServer.start()
@@ -404,7 +477,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func addFiles(_ urls: [URL]) {
+    func addFiles(_ urls: [URL], onAdded: ((Int) -> Void)? = nil) {
         let uniqueURLs = Array(NSOrderedSet(array: urls).compactMap { $0 as? URL })
         guard !uniqueURLs.isEmpty else { return }
         let (generation, pendingOrder) = beginStoreMutation()
@@ -430,6 +503,7 @@ final class AppModel: ObservableObject {
             if addedCount > 0 {
                 self.showToast(LocalizedKey.filesAddedToast(count: addedCount, language: self.language))
             }
+            onAdded?(addedCount)
             if let firstError {
                 self.presentAlert(title: self.t(.fileErrorTitle), message: self.localizedErrorMessage(firstError))
             }
@@ -440,7 +514,7 @@ final class AppModel: ObservableObject {
         submitText(textDraft, clearDraft: true)
     }
 
-    private func submitText(_ text: String, clearDraft: Bool) {
+    private func submitText(_ text: String, clearDraft: Bool, onSucceeded: (() -> Void)? = nil) {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             presentAlert(title: t(.noticeTitle), message: t(.emptyText))
             return
@@ -463,6 +537,7 @@ final class AppModel: ObservableObject {
                 }
                 await self.refresh(expectedGeneration: generation)
                 self.showToast(self.t(.addedText))
+                onSucceeded?()
             } catch {
                 await self.refresh(expectedGeneration: generation)
                 self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
@@ -488,12 +563,107 @@ final class AppModel: ObservableObject {
     }
 
     func shareClipboardText() {
-        guard let text = NSPasteboard.general.string(forType: .string),
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            showToast(t(.clipboardEmpty))
+        shareClipboardSmart()
+    }
+
+    func shareClipboardSmart() {
+        let pasteboard = NSPasteboard.general
+
+        // 1. Finder-copied local files
+        if let rawURLs = pasteboard.readObjects(
+            forClasses: [NSURL.self],
+            options: [.urlReadingFileURLsOnly: true]
+        ) as? [URL], !rawURLs.isEmpty {
+            let fileURLs = rawURLs.filter { $0.isFileURL }
+            if !fileURLs.isEmpty {
+                addFiles(fileURLs) { [weak self] addedCount in
+                    if addedCount > 0 {
+                        self?.onClipboardSharedFeedback?(addedCount)
+                    }
+                }
+                return
+            }
+        }
+
+        // 2. Plain text
+        if let text = pasteboard.string(forType: .string),
+           !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            submitText(text, clearDraft: false) { [weak self] in
+                self?.onClipboardSharedFeedback?(1)
+            }
             return
         }
-        submitText(text, clearDraft: false)
+
+        // 3. Screenshot / image data (PNG or TIFF converted to PNG)
+        if let pngData = extractClipboardPNGData(from: pasteboard) {
+            shareClipboardImageData(pngData)
+            return
+        }
+
+        showToast(t(.clipboardNoShareableContent))
+    }
+
+    private func extractClipboardPNGData(from pasteboard: NSPasteboard) -> Data? {
+        if let png = pasteboard.data(forType: .png), !png.isEmpty {
+            return png
+        }
+        if let tiff = pasteboard.data(forType: .tiff),
+           !tiff.isEmpty,
+           let bitmap = NSBitmapImageRep(data: tiff),
+           let png = bitmap.representation(using: .png, properties: [:]) {
+            return png
+        }
+        return nil
+    }
+
+    private func shareClipboardImageData(_ pngData: Data) {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let fileName = "Screenshot-\(formatter.string(from: Date())).png"
+
+        let (generation, pendingOrder) = beginStoreMutation()
+        activeAddFilesCount += 1
+        isAddingFiles = true
+        enqueueStoreMutation {
+            do {
+                if let pendingOrder {
+                    try await self.store.applyOrder(pendingOrder)
+                }
+                try self.paths.prepare()
+                try FileManager.default.createDirectory(at: self.paths.incomingTempURL, withIntermediateDirectories: true)
+                let tempURL = self.paths.incomingTempURL.appendingPathComponent("clip-\(UUID().uuidString).png")
+                try pngData.write(to: tempURL, options: .atomic)
+                defer { try? FileManager.default.removeItem(at: tempURL) }
+
+                _ = try await self.store.addUploadedFile(
+                    fromTemporaryURL: tempURL,
+                    originalName: fileName,
+                    mimeTypeHint: "image/png",
+                    source: .mac
+                )
+                await self.refresh(expectedGeneration: generation)
+                self.showToast(self.t(.clipboardImageSharedToast))
+                self.onClipboardSharedFeedback?(1)
+            } catch {
+                await self.refresh(expectedGeneration: generation)
+                self.presentAlert(title: self.t(.fileErrorTitle), message: self.localizedErrorMessage(error))
+            }
+            self.activeAddFilesCount = max(0, self.activeAddFilesCount - 1)
+            self.isAddingFiles = self.activeAddFilesCount > 0
+        }
+    }
+
+    func setHotkeyBinding(_ binding: GlobalHotkeyBinding?, for action: GlobalHotkeyAction) {
+        hotkeyConfig = hotkeyConfig.setting(binding, for: action)
+    }
+
+    func resetHotkeysToDefault() {
+        hotkeyConfig = .default
+    }
+
+    func setHotkeyRecordingActive(_ recording: Bool) {
+        onHotkeyRecordingChanged?(recording)
     }
 
     func handleAutoAddPaste(_ pasted: String) {
@@ -535,6 +705,38 @@ final class AppModel: ObservableObject {
 
     func openSettings() {
         onOpenSettings?()
+    }
+
+    func openZodiacGallery() {
+        onOpenZodiacGallery?()
+    }
+
+    func quickLook(_ file: SharedFile) {
+        selectedItemKey = .file(file.id)
+        onQuickLookFile?(file)
+    }
+
+    func cleanupTransientDataOnQuit() {
+        undoExpiryTask?.cancel()
+        undoExpiryTask = nil
+        pendingDeletion = nil
+        canUndoDeletion = false
+        try? FileManager.default.removeItem(at: paths.undoTrashURL)
+        try? FileManager.default.removeItem(at: paths.previewCacheURL)
+        try? FileManager.default.removeItem(at: paths.incomingTempURL)
+    }
+
+    private func handleIncomingItemFromPhone(_ item: IncomingTransferItem) {
+        enqueueStoreMutation {
+            await self.refresh()
+        }
+        switch item {
+        case .file(let file):
+            showToast(LocalizedKey.receivedFromPhoneFileToast(name: file.name, language: language))
+        case .text:
+            showToast(t(.receivedFromPhoneTextToast))
+        }
+        onIncomingFromPhone?(item)
     }
 
     func copyLocalIP(_ ip: String) {
@@ -711,14 +913,24 @@ final class AppModel: ObservableObject {
             showToast(t(.lockedCannotRemove))
             return
         }
+        let previousBackup = replacePendingDeletion(with: nil)
         let (generation, pendingOrder) = beginStoreMutation()
         enqueueStoreMutation {
+            if let previousBackup, case .file(let oldFileBackup) = previousBackup {
+                await self.store.purgeUndoBackup(oldFileBackup)
+            }
             do {
                 if let pendingOrder {
                     try await self.store.applyOrder(pendingOrder)
                 }
-                try await self.store.removeFile(id: file.id)
+                let backup = try await self.store.removeFileForUndo(id: file.id)
+                if self.selectedItemKey == .file(file.id) {
+                    self.selectedItemKey = nil
+                }
                 await self.refresh(expectedGeneration: generation)
+                if let backup {
+                    self.registerUndoableDeletion(.file(backup), message: self.t(.removedFileToast))
+                }
             } catch {
                 await self.refresh(expectedGeneration: generation)
                 self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
@@ -731,14 +943,55 @@ final class AppModel: ObservableObject {
             showToast(t(.lockedCannotRemove))
             return
         }
+        let previousBackup = replacePendingDeletion(with: nil)
+        let (generation, pendingOrder) = beginStoreMutation()
+        enqueueStoreMutation {
+            if let previousBackup, case .file(let oldFileBackup) = previousBackup {
+                await self.store.purgeUndoBackup(oldFileBackup)
+            }
+            do {
+                if let pendingOrder {
+                    try await self.store.applyOrder(pendingOrder)
+                }
+                let backup = try await self.store.removeTextForUndo(id: item.id)
+                if self.selectedItemKey == .text(item.id) {
+                    self.selectedItemKey = nil
+                }
+                await self.refresh(expectedGeneration: generation)
+                if let backup {
+                    self.registerUndoableDeletion(.text(backup), message: self.t(.removedTextToast))
+                }
+            } catch {
+                await self.refresh(expectedGeneration: generation)
+                self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
+            }
+        }
+    }
+
+    func undoLastDeletion() {
+        guard let pending = replacePendingDeletion(with: nil) else { return }
+        if toast?.isUndo == true {
+            toastTask?.cancel()
+            toast = nil
+        }
         let (generation, pendingOrder) = beginStoreMutation()
         enqueueStoreMutation {
             do {
                 if let pendingOrder {
                     try await self.store.applyOrder(pendingOrder)
                 }
-                try await self.store.removeText(id: item.id)
+                let restoredKey: TransferItemKey
+                switch pending {
+                case .file(let backup):
+                    try await self.store.restoreRemovedFile(backup)
+                    restoredKey = .file(backup.file.id)
+                case .text(let backup):
+                    try await self.store.restoreRemovedText(backup)
+                    restoredKey = .text(backup.text.id)
+                }
                 await self.refresh(expectedGeneration: generation)
+                self.selectedItemKey = restoredKey
+                self.showToast(self.t(.restoredItemToast))
             } catch {
                 await self.refresh(expectedGeneration: generation)
                 self.presentAlert(title: self.t(.errorTitle), message: self.localizedErrorMessage(error))
@@ -748,8 +1001,12 @@ final class AppModel: ObservableObject {
 
     func clearAllFiles() {
         guard !state.files.isEmpty else { return }
+        let previousBackup = replacePendingDeletion(with: nil)
         let (generation, pendingOrder) = beginStoreMutation()
         enqueueStoreMutation {
+            if let previousBackup, case .file(let oldFileBackup) = previousBackup {
+                await self.store.purgeUndoBackup(oldFileBackup)
+            }
             do {
                 if let pendingOrder {
                     try await self.store.applyOrder(pendingOrder)
@@ -778,8 +1035,12 @@ final class AppModel: ObservableObject {
 
     func clearAllTexts() {
         guard !state.texts.isEmpty else { return }
+        let previousBackup = replacePendingDeletion(with: nil)
         let (generation, pendingOrder) = beginStoreMutation()
         enqueueStoreMutation {
+            if let previousBackup, case .file(let oldFileBackup) = previousBackup {
+                await self.store.purgeUndoBackup(oldFileBackup)
+            }
             do {
                 if let pendingOrder {
                     try await self.store.applyOrder(pendingOrder)
@@ -808,8 +1069,12 @@ final class AppModel: ObservableObject {
 
     func clearAllItems() {
         guard hasContent else { return }
+        let previousBackup = replacePendingDeletion(with: nil)
         let (generation, pendingOrder) = beginStoreMutation()
         enqueueStoreMutation {
+            if let previousBackup, case .file(let oldFileBackup) = previousBackup {
+                await self.store.purgeUndoBackup(oldFileBackup)
+            }
             do {
                 if let pendingOrder {
                     try await self.store.applyOrder(pendingOrder)
@@ -868,12 +1133,47 @@ final class AppModel: ObservableObject {
         NSWorkspace.shared.open(storedFileURL(for: file))
     }
 
-    func showToast(_ message: String) {
-        toast = message
+    func showToast(_ message: String, durationNanoseconds: UInt64 = 2_200_000_000) {
+        showToastBanner(ToastBanner(message: message), durationNanoseconds: durationNanoseconds)
+    }
+
+    private func showToastBanner(_ banner: ToastBanner, durationNanoseconds: UInt64) {
+        toast = banner
         toastTask?.cancel()
         toastTask = Task {
-            try? await Task.sleep(nanoseconds: 2_200_000_000)
-            if !Task.isCancelled { toast = nil }
+            try? await Task.sleep(nanoseconds: durationNanoseconds)
+            if !Task.isCancelled, toast?.id == banner.id {
+                toast = nil
+            }
+        }
+    }
+
+    private func replacePendingDeletion(with next: PendingDeletion?) -> PendingDeletion? {
+        undoExpiryTask?.cancel()
+        undoExpiryTask = nil
+        let previous = pendingDeletion
+        pendingDeletion = next
+        canUndoDeletion = next != nil
+        return previous
+    }
+
+    private func registerUndoableDeletion(_ pending: PendingDeletion, message: String) {
+        _ = replacePendingDeletion(with: pending)
+        let banner = ToastBanner(
+            message: message,
+            actionTitle: t(.undoAction),
+            isUndo: true
+        )
+        showToastBanner(banner, durationNanoseconds: 5_800_000_000)
+        undoExpiryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 5_800_000_000)
+            guard let self, !Task.isCancelled else { return }
+            let expired = self.replacePendingDeletion(with: nil)
+            if case .file(let backup)? = expired {
+                self.enqueueStoreMutation {
+                    await self.store.purgeUndoBackup(backup)
+                }
+            }
         }
     }
 
@@ -945,6 +1245,7 @@ final class AppModel: ObservableObject {
         }
         state = updated
         thumbnails.prune(keeping: Set(updated.files.map(\.id)))
+        onSyncQuickLook?()
     }
 
     private func configureLaunchAtLogin() {

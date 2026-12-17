@@ -22,16 +22,15 @@ struct QRZoomSheet: View {
                         .foregroundStyle(BrandTheme.textSecondary)
                 }
                 Spacer()
-                Button {
+                NativeIconButton(
+                    systemImage: "xmark",
+                    help: model.t(.close),
+                    size: 28,
+                    iconFont: .caption.weight(.bold),
+                    cornerRadius: 14
+                ) {
                     dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(BrandTheme.textSecondary)
-                        .frame(width: 28, height: 28)
-                        .background(BrandTheme.surfaceElevated, in: Circle())
                 }
-                .buttonStyle(.plain)
                 .keyboardShortcut(.cancelAction)
             }
 
@@ -74,8 +73,7 @@ struct QRZoomSheet: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity)
-                .background(BrandTheme.surfaceElevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(BrandTheme.border, lineWidth: 1))
+                .background(BrandTheme.controlFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             HStack(spacing: 10) {
                 Button(action: model.copyShareLink) {
@@ -117,86 +115,5 @@ struct QRZoomSheet: View {
         .padding(20)
         .frame(width: 368)
         .background(BrandTheme.surface)
-    }
-}
-
-struct ImagePreviewSheet: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    let file: SharedFile
-    @State private var fullImage: NSImage?
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(file.name)
-                        .font(.headline.weight(.semibold))
-                        .foregroundStyle(BrandTheme.textPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(BrandTheme.textSecondary)
-                }
-                Spacer()
-                Button {
-                    model.reveal(file)
-                } label: {
-                    Text(model.t(.reveal))
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                }
-                .buttonStyle(StudioButtonStyle(role: .secondary, height: 28, cornerRadius: 7, horizontalPadding: 10))
-
-                Button {
-                    model.saveCopy(file)
-                } label: {
-                    Text(model.t(.saveCopy))
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                }
-                .buttonStyle(StudioButtonStyle(role: .secondary, height: 28, cornerRadius: 7, horizontalPadding: 10))
-
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(BrandTheme.textSecondary)
-                        .frame(width: 28, height: 28)
-                        .background(BrandTheme.surfaceElevated, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.cancelAction)
-            }
-            .padding(14)
-            .background(BrandTheme.surface)
-
-            Rectangle()
-                .fill(BrandTheme.border)
-                .frame(height: 1)
-
-            ZStack {
-                BrandTheme.canvas
-                if let fullImage {
-                    Image(nsImage: fullImage)
-                        .resizable()
-                        .scaledToFit()
-                        .padding(18)
-                } else {
-                    ProgressView()
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .frame(width: 620, height: 480)
-        .task(id: file.id) {
-            let url = model.storedFileURL(for: file)
-            let data = await Task.detached(priority: .userInitiated) {
-                try? Data(contentsOf: url)
-            }.value
-            fullImage = data.flatMap(NSImage.init(data:))
-        }
     }
 }

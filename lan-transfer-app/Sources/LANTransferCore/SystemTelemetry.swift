@@ -381,6 +381,53 @@ public struct BatteryMetrics: Equatable, Sendable {
         }
         return nil
     }
+
+    /// Sandbox-safe parser for dictionaries returned by `IOPSGetPowerSourceDescription`.
+    public static func fromPowerSourceDescription(_ description: [String: Any]) -> BatteryMetrics? {
+        guard let type = description["Type"] as? String, type == "InternalBattery" else {
+            return nil
+        }
+        if let isPresent = description["Is Present"] as? Bool, !isPresent {
+            return nil
+        }
+
+        func numeric(_ value: Any?) -> Double? {
+            if let number = value as? NSNumber {
+                return number.doubleValue
+            }
+            if let dbl = value as? Double { return dbl }
+            if let int = value as? Int { return Double(int) }
+            return nil
+        }
+
+        guard let current = numeric(description["Current Capacity"]),
+              let maxCap = numeric(description["Max Capacity"]),
+              maxCap > 0 else {
+            return nil
+        }
+
+        let chargePercent = (current / maxCap) * 100.0
+        let isCharging = (description["Is Charging"] as? Bool) ?? false
+        let isCharged = (description["Is Charged"] as? Bool) ?? false
+        let powerState = description["Power Source State"] as? String
+
+        let source: BatteryPowerSource
+        if isCharging {
+            source = .charging
+        } else if powerState == "AC Power" || isCharged {
+            source = .acPower
+        } else {
+            source = .battery
+        }
+
+        return BatteryMetrics(
+            chargePercent: chargePercent,
+            powerSource: source,
+            maxCapacityPercent: nil,
+            cycleCount: nil,
+            temperatureCelsius: nil
+        )
+    }
 }
 
 public enum NetworkConnectionKind: String, Equatable, Sendable {

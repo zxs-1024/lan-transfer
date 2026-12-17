@@ -1,25 +1,86 @@
 import AppKit
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 import LANTransferCore
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     let model = AppModel()
     private var mainWindow: TransferWindow?
     private var settingsWindow: NSWindow?
     private var statusBarController: StatusBarController?
+    private var hotkeyController: GlobalHotkeyController?
+    private lazy var quickLookController = QuickLookController(previewCacheURL: model.paths.previewCacheURL)
+    private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        applyDockVisibilityPolicy(model.dockVisibilityMode, preserveFocus: false)
         configureMainMenu()
+        model.$language
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.configureMainMenu()
+                self.mainWindow?.title = self.model.t(.appName)
+                self.settingsWindow?.title = self.model.t(.settings)
+            }
+            .store(in: &cancellables)
+        model.$isWindowPinned
+            .receive(on: RunLoop.main)
+            .sink { [weak self] pinned in
+                self?.applyWindowLevel(pinned: pinned)
+            }
+            .store(in: &cancellables)
+        model.$dockVisibilityMode
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] mode in
+                self?.applyDockVisibilityPolicy(mode, preserveFocus: true)
+            }
+            .store(in: &cancellables)
+        model.$hotkeyConfig
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] config in
+                guard let self, let controller = self.hotkeyController else { return }
+                self.model.hotkeyConflictActions = controller.apply(config)
+            }
+            .store(in: &cancellables)
+        model.onHotkeyRecordingChanged = { [weak self] isRecording in
+            guard let self, let controller = self.hotkeyController else { return }
+            let conflicts = controller.setSuspended(isRecording)
+            if !isRecording {
+                self.model.hotkeyConflictActions = conflicts
+            }
+        }
         model.onOpenSettings = { [weak self] in
             self?.showSettingsWindow()
+        }
+        model.onOpenZodiacGallery = { [weak self] in
+            self?.openZodiacGalleryInMainWindow()
         }
         model.onImportCustomRunnerPanel = { [weak self] in
             self?.presentCustomRunnerOpenPanel()
         }
         model.onMonitorPanelToggled = { [weak self] isOpen in
             self?.updateMainWindowBoundsForPanel(open: isOpen, animate: true)
+        }
+        model.onQuickLookFile = { [weak self] file in
+            guard let self else { return }
+            self.quickLookController.preview(
+                files: self.model.visibleFiles,
+                selectedID: file.id,
+                storedURLProvider: { self.model.storedFileURL(for: $0) }
+            )
+        }
+        model.onSyncQuickLook = { [weak self] in
+            guard let self else { return }
+            self.quickLookController.syncOpenPanel(
+                files: self.model.visibleFiles,
+                storedURLProvider: { self.model.storedFileURL(for: $0) }
+            )
         }
         model.onPresentNativeAlert = { [weak self] title, message in
             guard let self else { return false }
@@ -34,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let window = makeMainWindow()
         mainWindow = window
+        applyWindowLevel(pinned: model.isWindowPinned)
 
         statusBarController = StatusBarController(
             model: model,
@@ -57,11 +119,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         )
 
+        let controller = GlobalHotkeyController { [weak self] action in
+            self?.handleGlobalHotkey(action)
+        }
+        hotkeyController = controller
+        model.hotkeyConflictActions = controller.apply(model.hotkeyConfig)
+
         showMainWindow(center: true)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        hotkeyController?.unregisterAll()
+        hotkeyController = nil
+        quickLookController.cleanupCache()
+        model.cleanupTransientDataOnQuit()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -96,10 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        guard let closedWindow = notification.object as? NSWindow, closedWindow === settingsWindow else { return }
-        if mainWindow?.isVisible != true {
-            NSApp.setActivationPolicy(.accessory)
-        }
+        guard (notification.object as? NSWindow) === settingsWindow else { return }
     }
 
     // MARK: - Window Lifecycle
@@ -121,8 +193,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.minSize = NSSize(width: model.isMonitorPanelOpen ? 980 : 760, height: 580)
         window.collectionBehavior = [.moveToActiveSpace]
         window.delegate = self
+        window.quickLookController = quickLookController
         window.onHideToStatusBar = { [weak self] in
             self?.hideToStatusBar()
+        }
+        window.onSpacebarQuickLook = { [weak self] in
+            guard let self else { return false }
+            return self.quickLookController.toggle(
+                files: self.model.visibleFiles,
+                selectedID: self.model.selectedFileID,
+                storedURLProvider: { self.model.storedFileURL(for: $0) }
+            )
         }
 
         let hosting = NSHostingController(rootView: ContentView().environmentObject(model))
@@ -156,7 +237,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     frame.origin.x = visibleFrame.minX
                 }
             }
-            window.setFrame(frame, display: true, animate: animate)
+            let shouldAnimate = animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            window.setFrame(frame, display: true, animate: shouldAnimate)
         }
     }
 
@@ -167,15 +249,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.isMainWindowVisible = visible
     }
 
-    func showMainWindow(center: Bool = false) {
-        if NSApp.activationPolicy() != .regular {
-            NSApp.setActivationPolicy(.regular)
+    private func applyWindowLevel(pinned: Bool) {
+        mainWindow?.level = pinned ? .floating : .normal
+    }
+
+    private func applyDockVisibilityPolicy(_ mode: DockVisibilityMode, preserveFocus: Bool) {
+        let targetPolicy: NSApplication.ActivationPolicy = (mode == .dockAndMenuBar) ? .regular : .accessory
+        guard NSApp.activationPolicy() != targetPolicy else { return }
+        let frontWindow = preserveFocus ? (NSApp.keyWindow ?? settingsWindow ?? mainWindow) : nil
+        NSApp.setActivationPolicy(targetPolicy)
+        if let frontWindow, frontWindow.isVisible {
+            DispatchQueue.main.async {
+                NSApp.activate(ignoringOtherApps: true)
+                frontWindow.makeKeyAndOrderFront(nil)
+            }
         }
+    }
+
+    private func openZodiacGalleryInMainWindow() {
+        showMainWindow(center: false)
+        model.workbenchTab = .zodiac
+        if !model.isMonitorPanelOpen {
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                model.isMonitorPanelOpen = true
+            } else {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    model.isMonitorPanelOpen = true
+                }
+            }
+        }
+    }
+
+    func showMainWindow(center: Bool = false) {
         if NSApp.isHidden {
             NSApp.unhide(nil)
         }
         guard let window = mainWindow else { return }
         window.title = model.t(.appName)
+        applyWindowLevel(pinned: model.isWindowPinned)
         if center {
             window.center()
         }
@@ -187,11 +298,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func hideToStatusBar() {
+        quickLookController.close()
         mainWindow?.orderOut(nil)
         syncMainWindowVisibility()
-        if settingsWindow?.isVisible != true {
-            NSApp.setActivationPolicy(.accessory)
-        }
     }
 
     func toggleMainWindow() {
@@ -203,12 +312,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func showSettingsWindow() {
-        if NSApp.activationPolicy() != .regular {
-            NSApp.setActivationPolicy(.regular)
-        }
         if settingsWindow == nil {
             let panel = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 470, height: 560),
+                contentRect: NSRect(x: 0, y: 0, width: 500, height: 410),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false
@@ -222,13 +328,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settingsWindow?.title = model.t(.settings)
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+        settingsWindow?.orderFrontRegardless()
+    }
+
+    private func handleGlobalHotkey(_ action: GlobalHotkeyAction) {
+        switch action {
+        case .toggleWindow:
+            toggleMainWindow()
+        case .shareClipboard:
+            model.shareClipboardSmart()
+        }
     }
 
     func presentCustomRunnerOpenPanel() {
-        let wasAccessory = NSApp.activationPolicy() != .regular
-        if wasAccessory {
-            NSApp.setActivationPolicy(.regular)
-        }
         NSApp.activate(ignoringOtherApps: true)
 
         let panel = NSOpenPanel()
@@ -241,20 +353,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let response = panel.runModal()
         let selectedURLs = response == .OK ? panel.urls : []
 
-        if mainWindow?.isVisible != true && settingsWindow?.isVisible != true {
-            NSApp.setActivationPolicy(.accessory)
-        }
-
         if !selectedURLs.isEmpty {
             model.importCustomRunner(from: selectedURLs)
         }
     }
 
     private func presentStandaloneAlert(title: String, message: String) {
-        let wasAccessory = NSApp.activationPolicy() != .regular
-        if wasAccessory {
-            NSApp.setActivationPolicy(.regular)
-        }
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -262,9 +366,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         alert.informativeText = message
         alert.addButton(withTitle: "OK")
         alert.runModal()
-        if mainWindow?.isVisible != true && settingsWindow?.isVisible != true {
-            NSApp.setActivationPolicy(.accessory)
-        }
     }
 
     // MARK: - Native Menu Bar
@@ -274,44 +375,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         // App menu
         let appMenuItem = NSMenuItem()
-        let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Settings…", action: #selector(menuOpenSettings), keyEquivalent: ",")
+        let appMenu = NSMenu(title: model.t(.appName))
+        appMenu.addItem(withTitle: model.t(.openSettings), action: #selector(menuOpenSettings), keyEquivalent: ",")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide LAN Transfer", action: #selector(menuHideApplication), keyEquivalent: "h")
+        appMenu.addItem(withTitle: model.t(.menuHideApp), action: #selector(menuHideApplication), keyEquivalent: "h")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit LAN Transfer", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: model.t(.quit), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
 
         // File menu
         let fileMenuItem = NSMenuItem()
-        let fileMenu = NSMenu(title: "File")
-        fileMenu.addItem(withTitle: "Add Files…", action: #selector(menuAddFiles), keyEquivalent: "o")
+        let fileMenu = NSMenu(title: model.t(.menuFile))
+        fileMenu.addItem(withTitle: model.t(.menuAddFiles), action: #selector(menuAddFiles), keyEquivalent: "o")
         fileMenu.addItem(.separator())
-        fileMenu.addItem(withTitle: "Close to Status Bar", action: #selector(menuHideToStatusBar), keyEquivalent: "w")
+        fileMenu.addItem(withTitle: model.t(.menuCloseToStatusBar), action: #selector(menuHideToStatusBar), keyEquivalent: "w")
         fileMenuItem.submenu = fileMenu
         mainMenu.addItem(fileMenuItem)
 
-        // Edit menu (essential for native Cmd+C / Cmd+V / Cmd+A / Undo in NSTextView)
+        // Edit menu (essential for native Cmd+C / Cmd+V / Cmd+A / Undo in NSTextView + deletion undo)
         let editMenuItem = NSMenuItem()
-        let editMenu = NSMenu(title: "Edit")
-        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-        editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        let editMenu = NSMenu(title: model.t(.menuEdit))
+        let undoItem = NSMenuItem(title: model.t(.menuUndo), action: #selector(menuUndoAction(_:)), keyEquivalent: "z")
+        undoItem.target = self
+        editMenu.addItem(undoItem)
+        editMenu.addItem(withTitle: model.t(.menuRedo), action: Selector(("redo:")), keyEquivalent: "Z")
         editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(withTitle: model.t(.menuCut), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: model.t(.menuCopy), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: model.t(.menuPaste), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: model.t(.menuSelectAll), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editMenuItem.submenu = editMenu
         mainMenu.addItem(editMenuItem)
 
         // View menu
         let viewMenuItem = NSMenuItem()
-        let viewMenu = NSMenu(title: "View")
-        viewMenu.addItem(withTitle: "Toggle Device Monitor", action: #selector(menuToggleMonitorPanel), keyEquivalent: "\\")
+        let viewMenu = NSMenu(title: model.t(.menuView))
+        viewMenu.addItem(withTitle: model.t(.menuToggleMonitor), action: #selector(menuToggleMonitorPanel), keyEquivalent: "\\")
+        let pinWindowItem = NSMenuItem(title: model.t(.menuKeepWindowOnTop), action: #selector(menuToggleWindowPinned), keyEquivalent: "T")
+        pinWindowItem.keyEquivalentModifierMask = [.command, .shift]
+        viewMenu.addItem(pinWindowItem)
         viewMenu.addItem(.separator())
-        viewMenu.addItem(withTitle: "Refresh Network", action: #selector(menuRefreshNetwork), keyEquivalent: "r")
-        let copyLinkItem = NSMenuItem(title: "Copy Share Link", action: #selector(menuCopyShareLink), keyEquivalent: "C")
+        viewMenu.addItem(withTitle: model.t(.menuRefreshNetwork), action: #selector(menuRefreshNetwork), keyEquivalent: "r")
+        let copyLinkItem = NSMenuItem(title: model.t(.menuCopyShareLink), action: #selector(menuCopyShareLink), keyEquivalent: "C")
         copyLinkItem.keyEquivalentModifierMask = [.command, .shift]
         viewMenu.addItem(copyLinkItem)
         viewMenuItem.submenu = viewMenu
@@ -319,8 +425,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         // Window menu
         let windowMenuItem = NSMenuItem()
-        let windowMenu = NSMenu(title: "Window")
-        windowMenu.addItem(withTitle: "Minimize to Status Bar", action: #selector(menuHideToStatusBar), keyEquivalent: "m")
+        let windowMenu = NSMenu(title: model.t(.menuWindow))
+        windowMenu.addItem(withTitle: model.t(.menuMinimizeToStatusBar), action: #selector(menuHideToStatusBar), keyEquivalent: "m")
         windowMenuItem.submenu = windowMenu
         mainMenu.addItem(windowMenuItem)
 
@@ -359,9 +465,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if mainWindow?.isVisible != true || mainWindow?.isMiniaturized == true || NSApp.isHidden {
             showMainWindow(center: false)
         }
-        withAnimation(.easeOut(duration: 0.18)) {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             model.isMonitorPanelOpen.toggle()
+        } else {
+            withAnimation(.easeOut(duration: 0.18)) {
+                model.isMonitorPanelOpen.toggle()
+            }
         }
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(menuUndoAction(_:)) {
+            if let textView = NSApp.keyWindow?.firstResponder as? NSTextView,
+               textView.undoManager?.canUndo == true {
+                menuItem.title = model.t(.menuUndo)
+                return true
+            }
+            if model.canUndoDeletion {
+                menuItem.title = model.t(.menuUndoRemove)
+                return true
+            }
+            menuItem.title = model.t(.menuUndo)
+            return false
+        }
+        if menuItem.action == #selector(menuToggleWindowPinned) {
+            menuItem.state = model.isWindowPinned ? .on : .off
+            return true
+        }
+        return true
+    }
+
+    @objc private func menuUndoAction(_ sender: Any?) {
+        if let textView = NSApp.keyWindow?.firstResponder as? NSTextView,
+           textView.undoManager?.canUndo == true {
+            textView.undoManager?.undo()
+            return
+        }
+        if model.canUndoDeletion {
+            model.undoLastDeletion()
+        }
+    }
+
+    @objc private func menuToggleWindowPinned() {
+        model.isWindowPinned.toggle()
     }
 
     @objc private func menuRefreshNetwork() {

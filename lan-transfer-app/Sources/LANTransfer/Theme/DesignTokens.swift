@@ -17,16 +17,24 @@ enum BrandTheme {
     }
 
     // Airbeam Studio Core Surfaces
-    static let canvas = adaptive(light: hex(0xF4F6FA), dark: hex(0x0B0F17))
-    static let surface = adaptive(light: hex(0xFFFFFF), dark: hex(0x131924))
+    static let canvas = adaptive(light: hex(0xF5F7FB), dark: hex(0x0D111A))
+    static let surface = adaptive(light: hex(0xFFFFFF), dark: hex(0x141B27))
+    static let surfaceMaterialCard = adaptive(light: hex(0xFFFFFF, alpha: 0.78), dark: hex(0x161E2C, alpha: 0.68))
     static let surfaceElevated = adaptive(light: hex(0xEEF2F7), dark: hex(0x1B2332))
-    static let border = adaptive(light: hex(0xE2E8F0), dark: hex(0x263245))
+    static let border = adaptive(light: hex(0xDCE4EE), dark: hex(0x283548))
+    static let borderSubtle = adaptive(light: hex(0x0F172A, alpha: 0.08), dark: hex(0xFFFFFF, alpha: 0.09))
+    static let separator = adaptive(light: hex(0x0F172A, alpha: 0.10), dark: hex(0xFFFFFF, alpha: 0.10))
     static let divider = adaptive(light: hex(0xEDF1F7), dark: hex(0x1E293B))
+
+    // Interactive Control Fills (borderless native hover/press states)
+    static let controlFill = adaptive(light: hex(0x0F172A, alpha: 0.045), dark: hex(0xFFFFFF, alpha: 0.065))
+    static let controlHover = adaptive(light: hex(0x0F172A, alpha: 0.09), dark: hex(0xFFFFFF, alpha: 0.12))
+    static let controlPressed = adaptive(light: hex(0x0F172A, alpha: 0.14), dark: hex(0xFFFFFF, alpha: 0.17))
 
     // Typography Ink
     static let textPrimary = adaptive(light: hex(0x0F172A), dark: hex(0xF1F5F9))
-    static let textSecondary = adaptive(light: hex(0x475569), dark: hex(0x94A3B8))
-    static let textTertiary = adaptive(light: hex(0x64748B), dark: hex(0x64748B))
+    static let textSecondary = adaptive(light: hex(0x475569), dark: hex(0x9FB0C7))
+    static let textTertiary = adaptive(light: hex(0x64748B), dark: hex(0x8899B0))
 
     // Primary Accent (Airbeam Cobalt-Cyan)
     static let accent = adaptive(light: hex(0x0B6BCB), dark: hex(0x38BDF8))
@@ -56,12 +64,12 @@ enum BrandTheme {
     static let toastBackground = adaptive(light: hex(0x0F172A), dark: hex(0x1E293B))
     static let toastForeground = adaptive(light: hex(0xFFFFFF), dark: hex(0xF1F5F9))
 
-    // Signature Brand Icon Gradient Stops
+    // Signature Brand Icon Gradient Stops (Liquid Glass Sapphire -> Cobalt -> Cyan)
     static let iconGradient = LinearGradient(
         colors: [
-            Color(nsColor: hex(0x1E3A8A)),
+            Color(nsColor: hex(0x09184D)),
             Color(nsColor: hex(0x0B6BCB)),
-            Color(nsColor: hex(0x06B6D4))
+            Color(nsColor: hex(0x15D4EC))
         ],
         startPoint: .bottomLeading,
         endPoint: .topTrailing
@@ -204,59 +212,150 @@ enum StatusBarIcon {
 struct BrandMarkView: View {
     var size: CGFloat = 34
 
+    private static let bundledAppIcon: NSImage? = {
+        guard let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") else {
+            return nil
+        }
+        return NSImage(contentsOf: url)
+    }()
+
     var body: some View {
-        let cornerRadius = size * 0.265
+        if let appIcon = Self.bundledAppIcon {
+            // AppIcon.icns uses standard macOS HIG 824/1024 squircle padding; scale slightly so visual tile fills `size`.
+            Image(nsImage: appIcon)
+                .resizable()
+                .interpolation(.high)
+                .antialiased(true)
+                .scaledToFit()
+                .frame(width: size * 1.24, height: size * 1.24)
+                .frame(width: size, height: size)
+        } else {
+            liquidGlassFallbackMark
+        }
+    }
+
+    private var liquidGlassFallbackMark: some View {
+        let cornerRadius = size * 0.255
         let s = size / 32.0
 
-        ZStack {
+        return ZStack {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .fill(BrandTheme.iconGradient)
+
+            // Liquid Glass upper dome reflection sheen
+            Ellipse()
+                .fill(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.28), Color.white.opacity(0.0)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: size * 1.15, height: size * 0.56)
+                .offset(y: -size * 0.28)
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+
+            // Subtle concentric refraction glow
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [Color(red: 0.42, green: 0.92, blue: 1.0).opacity(0.32), .clear],
+                        center: .center,
+                        startRadius: 1,
+                        endRadius: size * 0.36
+                    )
+                )
+
+            // Specular glass bevel rim
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .strokeBorder(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.52), Color.black.opacity(0.24)],
+                        colors: [
+                            Color.white.opacity(0.72),
+                            Color(red: 0.72, green: 0.92, blue: 1.0).opacity(0.24),
+                            Color.black.opacity(0.30)
+                        ],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: max(0.75, 0.85 * s)
+                    lineWidth: max(0.85, 0.95 * s)
                 )
+
             Canvas { context, _ in
-                let style = StrokeStyle(lineWidth: 2.65 * s, lineCap: .round, lineJoin: .round)
+                let shadowColor = Color(red: 0.02, green: 0.09, blue: 0.26).opacity(0.36)
+                let style = StrokeStyle(lineWidth: 2.75 * s, lineCap: .round, lineJoin: .round)
+                let highlightStyle = StrokeStyle(lineWidth: 0.85 * s, lineCap: .round, lineJoin: .round)
 
                 var top = Path()
-                top.move(to: CGPoint(x: 7.6 * s, y: 16.8 * s))
+                top.move(to: CGPoint(x: 7.4 * s, y: 16.4 * s))
                 top.addCurve(
-                    to: CGPoint(x: 16.2 * s, y: 9.4 * s),
-                    control1: CGPoint(x: 7.6 * s, y: 11.7 * s),
-                    control2: CGPoint(x: 11.2 * s, y: 9.4 * s)
+                    to: CGPoint(x: 15.8 * s, y: 9.6 * s),
+                    control1: CGPoint(x: 7.6 * s, y: 11.6 * s),
+                    control2: CGPoint(x: 11.0 * s, y: 9.6 * s)
                 )
-                top.addLine(to: CGPoint(x: 23.0 * s, y: 9.4 * s))
-                top.move(to: CGPoint(x: 19.7 * s, y: 6.0 * s))
-                top.addLine(to: CGPoint(x: 23.8 * s, y: 9.4 * s))
-                top.addLine(to: CGPoint(x: 19.7 * s, y: 12.8 * s))
-                context.stroke(top, with: .color(.white), style: style)
+                top.addLine(to: CGPoint(x: 23.0 * s, y: 9.6 * s))
+                top.move(to: CGPoint(x: 19.6 * s, y: 6.2 * s))
+                top.addLine(to: CGPoint(x: 23.8 * s, y: 9.6 * s))
+                top.addLine(to: CGPoint(x: 19.6 * s, y: 13.0 * s))
 
                 var bottom = Path()
-                bottom.move(to: CGPoint(x: 24.4 * s, y: 15.2 * s))
+                bottom.move(to: CGPoint(x: 24.6 * s, y: 15.6 * s))
                 bottom.addCurve(
-                    to: CGPoint(x: 15.8 * s, y: 22.6 * s),
-                    control1: CGPoint(x: 24.4 * s, y: 20.3 * s),
-                    control2: CGPoint(x: 20.8 * s, y: 22.6 * s)
+                    to: CGPoint(x: 16.2 * s, y: 22.4 * s),
+                    control1: CGPoint(x: 24.4 * s, y: 20.4 * s),
+                    control2: CGPoint(x: 21.0 * s, y: 22.4 * s)
                 )
-                bottom.addLine(to: CGPoint(x: 9.0 * s, y: 22.6 * s))
-                bottom.move(to: CGPoint(x: 12.3 * s, y: 26.0 * s))
-                bottom.addLine(to: CGPoint(x: 8.2 * s, y: 22.6 * s))
-                bottom.addLine(to: CGPoint(x: 12.3 * s, y: 19.2 * s))
-                context.stroke(bottom, with: .color(Color(red: 0.714, green: 0.925, blue: 1.0)), style: style)
+                bottom.addLine(to: CGPoint(x: 9.0 * s, y: 22.4 * s))
+                bottom.move(to: CGPoint(x: 12.4 * s, y: 25.8 * s))
+                bottom.addLine(to: CGPoint(x: 8.2 * s, y: 22.4 * s))
+                bottom.addLine(to: CGPoint(x: 12.4 * s, y: 19.0 * s))
 
+                context.drawLayer { layer in
+                    layer.addFilter(.shadow(color: shadowColor, radius: 1.8 * s, x: 0, y: 1.1 * s))
+                    layer.stroke(top, with: .color(Color.white.opacity(0.92)), style: style)
+                    layer.stroke(bottom, with: .color(Color(red: 0.72, green: 0.94, blue: 1.0).opacity(0.90)), style: style)
+                    layer.stroke(top, with: .color(Color.white.opacity(0.65)), style: highlightStyle)
+                }
+
+                // Translucent central crystal spark orb
+                let orbRect = CGRect(x: 13.7 * s, y: 13.7 * s, width: 4.6 * s, height: 4.6 * s)
                 context.fill(
-                    Path(ellipseIn: CGRect(x: 13.9 * s, y: 13.9 * s, width: 4.2 * s, height: 4.2 * s)),
-                    with: .color(.white)
+                    Path(ellipseIn: orbRect),
+                    with: .radialGradient(
+                        Gradient(colors: [.white, Color(red: 0.75, green: 0.96, blue: 1.0), Color(red: 0.35, green: 0.84, blue: 1.0).opacity(0.85)]),
+                        center: CGPoint(x: 15.3 * s, y: 15.1 * s),
+                        startRadius: 0.2 * s,
+                        endRadius: 2.6 * s
+                    )
                 )
             }
         }
         .frame(width: size, height: size)
-        .shadow(color: Color(red: 0.04, green: 0.42, blue: 0.80).opacity(0.22), radius: 5, y: 2)
+        .shadow(color: Color(red: 0.03, green: 0.14, blue: 0.42).opacity(0.28), radius: 5, y: 2)
+    }
+}
+
+// MARK: - Native macOS Vibrancy Material
+
+struct NativeSidebarMaterial: NSViewRepresentable {
+    var material: NSVisualEffectView.Material = .sidebar
+    var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = .followsWindowActiveState
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        if nsView.material != material {
+            nsView.material = material
+        }
+        if nsView.blendingMode != blendingMode {
+            nsView.blendingMode = blendingMode
+        }
     }
 }
 
@@ -265,20 +364,21 @@ struct BrandMarkView: View {
 struct SurfaceCard<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     var padding: CGFloat = 14
+    var translucent: Bool = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         content()
             .padding(padding)
-            .background(BrandTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(translucent ? BrandTheme.surfaceMaterialCard : BrandTheme.surface, in: shape)
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(BrandTheme.border, lineWidth: 1)
+                shape.stroke(BrandTheme.borderSubtle, lineWidth: 1)
             )
             .shadow(
-                color: colorScheme == .light ? Color.black.opacity(0.04) : .clear,
-                radius: colorScheme == .light ? 10 : 0,
-                y: colorScheme == .light ? 3 : 0
+                color: colorScheme == .light ? Color.black.opacity(translucent ? 0.035 : 0.04) : .clear,
+                radius: colorScheme == .light ? 8 : 0,
+                y: colorScheme == .light ? 2 : 0
             )
     }
 }
@@ -301,7 +401,7 @@ struct StatusPill: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
         .background(tone.backgroundColor, in: Capsule())
-        .overlay(Capsule().stroke(tone.borderColor, lineWidth: 1))
+        .overlay(Capsule().stroke(tone.borderColor, lineWidth: 0.75))
     }
 }
 
@@ -314,26 +414,56 @@ struct CountBadge: View {
             .foregroundStyle(BrandTheme.textSecondary)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(BrandTheme.surfaceElevated, in: Capsule())
-            .overlay(Capsule().stroke(BrandTheme.border, lineWidth: 1))
+            .background(BrandTheme.controlFill, in: Capsule())
     }
 }
 
 struct InlineToastView: View {
-    let message: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isActionHovered = false
+
+    let toast: ToastBanner
+    var onAction: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
+        HStack(spacing: 10) {
+            Image(systemName: toast.isUndo ? "trash.circle.fill" : "checkmark.circle.fill")
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(BrandTheme.signal)
-            Text(message)
+                .foregroundStyle(toast.isUndo ? BrandTheme.warning : BrandTheme.signal)
+            Text(toast.message)
                 .font(.callout.weight(.medium))
                 .foregroundStyle(BrandTheme.toastForeground)
+
+            if let actionTitle = toast.actionTitle, let onAction {
+                Button(action: onAction) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.uturn.backward")
+                            .font(.caption2.weight(.bold))
+                        Text(actionTitle)
+                            .font(.caption.weight(.semibold))
+                        Text("⌘Z")
+                            .font(.caption2.weight(.medium))
+                            .opacity(0.75)
+                    }
+                    .foregroundStyle(BrandTheme.toastForeground)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(
+                        Color.white.opacity(isActionHovered ? 0.24 : 0.14),
+                        in: Capsule()
+                    )
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .onHover { isActionHovered = $0 }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isActionHovered)
+            }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.leading, 15)
+        .padding(.trailing, toast.actionTitle == nil ? 16 : 10)
+        .padding(.vertical, 9)
         .background(BrandTheme.toastBackground, in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.10), lineWidth: 0.75))
         .shadow(color: .black.opacity(0.24), radius: 14, y: 6)
     }
 }
@@ -342,10 +472,10 @@ enum StudioButtonRole {
     case primary
     case secondary
     case signal
+    case danger
 }
 
 struct StudioButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
     let role: StudioButtonRole
     let height: CGFloat
     var cornerRadius: CGFloat = 8
@@ -353,16 +483,44 @@ struct StudioButtonStyle: ButtonStyle {
     var fullWidth: Bool = false
 
     func makeBody(configuration: Configuration) -> some View {
+        StudioButtonBody(
+            configuration: configuration,
+            role: role,
+            height: height,
+            cornerRadius: cornerRadius,
+            horizontalPadding: horizontalPadding,
+            fullWidth: fullWidth
+        )
+    }
+}
+
+private struct StudioButtonBody: View {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    let configuration: ButtonStyle.Configuration
+    let role: StudioButtonRole
+    let height: CGFloat
+    let cornerRadius: CGFloat
+    let horizontalPadding: CGFloat
+    let fullWidth: Bool
+
+    var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         configuration.label
             .foregroundStyle(foregroundColor)
             .padding(.horizontal, horizontalPadding)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .frame(height: height)
-            .background(backgroundColor(pressed: configuration.isPressed), in: shape)
-            .overlay(shape.stroke(borderColor, lineWidth: role == .primary ? 0 : 1))
+            .background(backgroundColor, in: shape)
+            .overlay(shape.stroke(borderColor, lineWidth: borderWidth))
             .contentShape(shape)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.88 : 1.0) : 0.45)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.90 : 1.0) : 0.42)
+            .onHover { hovering in
+                isHovered = hovering
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
     }
 
     private var foregroundColor: Color {
@@ -370,22 +528,100 @@ struct StudioButtonStyle: ButtonStyle {
         case .primary: BrandTheme.onAccent
         case .secondary: BrandTheme.textPrimary
         case .signal: BrandTheme.signalText
+        case .danger: BrandTheme.danger
         }
     }
 
-    private func backgroundColor(pressed: Bool) -> Color {
+    private var backgroundColor: Color {
         switch role {
-        case .primary: pressed ? BrandTheme.accentHover : BrandTheme.accent
-        case .secondary: BrandTheme.surfaceElevated
-        case .signal: BrandTheme.signalSoft
+        case .primary:
+            if configuration.isPressed || (isHovered && isEnabled) {
+                return BrandTheme.accentHover
+            }
+            return BrandTheme.accent
+        case .secondary:
+            if configuration.isPressed {
+                return BrandTheme.controlPressed
+            }
+            return (isHovered && isEnabled) ? BrandTheme.controlHover : BrandTheme.controlFill
+        case .signal:
+            return (isHovered && isEnabled) ? BrandTheme.signalSoft.opacity(1.2) : BrandTheme.signalSoft
+        case .danger:
+            if configuration.isPressed {
+                return BrandTheme.dangerSoft.opacity(1.35)
+            }
+            return (isHovered && isEnabled) ? BrandTheme.dangerSoft : BrandTheme.dangerSoft.opacity(0.72)
         }
     }
 
     private var borderColor: Color {
         switch role {
         case .primary: .clear
-        case .secondary: BrandTheme.border
+        case .secondary: (isHovered && isEnabled) ? BrandTheme.border : BrandTheme.borderSubtle
         case .signal: BrandTheme.signalBorder
+        case .danger: BrandTheme.dangerBorder
         }
+    }
+
+    private var borderWidth: CGFloat {
+        role == .primary ? 0 : 0.75
+    }
+}
+
+struct NativeIconButton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    let systemImage: String
+    let help: String
+    var size: CGFloat = 28
+    var iconFont: Font = .caption.weight(.medium)
+    var cornerRadius: CGFloat = 7
+    var isActive: Bool = false
+    var activeForeground: Color = BrandTheme.accentOnSoft
+    var activeBackground: Color = BrandTheme.accentSoft
+    var destructive: Bool = false
+    var disabled: Bool = false
+    var action: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(iconFont)
+                .foregroundStyle(foregroundColor)
+                .frame(width: size, height: size)
+                .background(backgroundColor, in: shape)
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.36 : 1.0)
+        .help(help)
+        .accessibilityLabel(help)
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: isHovered)
+    }
+
+    private var foregroundColor: Color {
+        if destructive {
+            return (isHovered && !disabled) ? BrandTheme.danger : BrandTheme.textSecondary
+        }
+        if isActive {
+            return activeForeground
+        }
+        return (isHovered && !disabled) ? BrandTheme.textPrimary : BrandTheme.textSecondary
+    }
+
+    private var backgroundColor: Color {
+        if destructive && isHovered && !disabled {
+            return BrandTheme.dangerSoft
+        }
+        if isActive {
+            return activeBackground
+        }
+        return (isHovered && !disabled) ? BrandTheme.controlHover : .clear
     }
 }
